@@ -2,6 +2,7 @@
 
 namespace MageOS\AdvancedWidget\Block\WidgetField;
 
+use MageOS\AdvancedWidget\Model\WidgetFieldRequest;
 use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
 use Magento\Backend\Block\Widget\Button;
@@ -43,7 +44,11 @@ class Image extends Template
         $config = $this->_getData('config');
         $sourceUrl = $this->getUrl(
             'cms/wysiwyg_images/index',
-            ['target_element_id' => $element->getId(), 'type' => 'image']
+            [
+                'target_element_id' => $element->getId(),
+                'type' => 'image',
+                WidgetFieldRequest::PARAM => WidgetFieldRequest::VALUE,
+            ]
         );
         $sourceUrl .= '?isAjax=true&current_tree_path=d3lzaXd5Zw--';
 

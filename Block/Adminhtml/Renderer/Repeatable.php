@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\Block\Adminhtml\Renderer;
 
+use MageOS\AdvancedWidget\Model\WidgetFieldRequest;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
@@ -112,7 +113,11 @@ class Repeatable extends Template implements FormElementRenderer
     {
         return $this->getUrl(
             'cms/wysiwyg_images/index',
-            ['target_element_id' => '__target_element_id__', 'type' => 'file']
+            [
+                'target_element_id' => '__target_element_id__',
+                'type' => 'file',
+                WidgetFieldRequest::PARAM => WidgetFieldRequest::VALUE,
+            ]
         );
     }
 

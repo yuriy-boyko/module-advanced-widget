@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.
 - Composer dependency `ezyang/htmlpurifier` (`^4.14`), used by `getHtml()` / `getRowHtml()`. Recent Magento versions already install it, but older ones don't require it.
 ### Fixed
+- The module changed the image insert of the media gallery in every admin editor (CMS pages and blocks, product and category descriptions, Page Builder) and forced static media URLs for all of them: images were inserted as `/media/...` paths instead of `{{media url="..."}}` (breaking CDN or moved media URLs), and as `/<img src="media/...">` in textarea mode. The change now applies only to galleries opened from the widget image fields, which pass the new `widget/1` request parameter.
+- The widget image insert returned `/https://...` for a media URL on another host (CDN) and a document-relative `src` in textarea mode; it now keeps such URLs and makes the `src` root-relative.
+- `getHtml()` / `getRowHtml()` turn `{{media url="..."}}` directives into media URLs: images inserted into a WYSIWYG field showed as broken images.
+- Removed `WysiwygImagePlugin::aroundGetImageHtmlDeclaration()`, which was never called (the plugin is declared on the gallery block, the method belongs to the images helper).
 - Repeatable rows lost text or could no longer be read when a value contained a backtick, `|`, `^[`, `^]` or `%`: such characters are now stored as JSON unicode escapes. The format is still read by Magento's `Conditions::decode()`, and rows saved by earlier versions are read as before.
 - A repeatable value that can't be decoded no longer breaks the storefront page (empty list, warning in the log) or the admin widget form (empty field with a note).
 - Text and wysiwyg row fields showed HTML-escaped text when the widget was opened again in the admin.

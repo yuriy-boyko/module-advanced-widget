@@ -78,4 +78,25 @@ class FieldValueTest extends TestCase
             $this->fieldValue->textWithBreaks("Line &amp;lt;b&amp;gt;one&amp;lt;/b&amp;gt; &amp;amp; more\nline two")
         );
     }
+
+    /**
+     * Images inserted into a WYSIWYG field with Magento's media gallery are {{media}} directives, which the CMS filter
+     * doesn't process inside a widget parameter.
+     */
+    public function testMediaDirectivesBecomeUrls(): void
+    {
+        $stored = '&lt;p&gt;&lt;img src=&quot;{{media url=&amp;quot;wysiwyg/a.jpg&amp;quot;}}&quot; alt=&quot;A&quot;&gt;'
+            . "{{media url='/wysiwyg/b.jpg'}} {{media url=wysiwyg/c.jpg}}&lt;/p&gt;";
+
+        $this->assertSame(
+            '<p><img src="https://shop.test/media/wysiwyg/a.jpg" alt="A" />'
+            . 'https://shop.test/media/wysiwyg/b.jpg https://shop.test/media/wysiwyg/c.jpg</p>',
+            $this->fieldValue->html($stored, true, 'https://shop.test/media/')
+        );
+    }
+
+    public function testMediaDirectivesStayWithoutAMediaUrl(): void
+    {
+        $this->assertSame('{{media url="wysiwyg/a.jpg"}}', $this->fieldValue->html('{{media url="wysiwyg/a.jpg"}}', false));
+    }
 }

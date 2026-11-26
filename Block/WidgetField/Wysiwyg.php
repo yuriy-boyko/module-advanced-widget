@@ -2,9 +2,11 @@
 
 namespace MageOS\AdvancedWidget\Block\WidgetField;
 
+use MageOS\AdvancedWidget\Model\WidgetFieldRequest;
 use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
 use Magento\Cms\Model\Wysiwyg\Config;
+use Magento\Framework\DataObject;
 use Magento\Framework\Data\Form\Element\AbstractElement;
 use Magento\Framework\Data\Form\Element\Factory;
 
@@ -47,13 +49,7 @@ class Wysiwyg extends Template
         $editor = $this->factoryElement->create('editor', ['data' => $element->getData()])
             ->setLabel('')
             ->setWysiwyg(true)
-            ->setConfig(
-                $this->wysiwygConfig->getConfig([
-                    'add_variables' => true,
-                    'add_widgets' => false,
-                    'add_images' => true
-                ])
-            )
+            ->setConfig($this->getEditorConfig())
             ->setForceLoad(true)
             ->setForm($element->getForm());
 
@@ -67,6 +63,29 @@ class Wysiwyg extends Template
         );
 
         return $element;
+    }
+
+    /**
+     * Editor config whose media gallery inserts images the way a widget parameter can store them.
+     *
+     * @return DataObject
+     */
+    protected function getEditorConfig(): DataObject
+    {
+        $config = $this->wysiwygConfig->getConfig([
+            'add_variables' => true,
+            'add_widgets' => false,
+            'add_images' => true
+        ]);
+        $browserUrl = (string)$config->getData('files_browser_window_url');
+        if (str_contains($browserUrl, '/wysiwyg_images/')) {
+            $config->setData('files_browser_window_url', $this->getUrl(
+                'cms/wysiwyg_images/index',
+                [WidgetFieldRequest::PARAM => WidgetFieldRequest::VALUE]
+            ));
+        }
+
+        return $config;
     }
 
     /**

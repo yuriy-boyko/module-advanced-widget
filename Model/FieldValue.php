@@ -68,18 +68,42 @@ class FieldValue
     /**
      * Decoded HTML, sanitized against the allow-list (scripts, event handlers and unsafe URLs are removed).
      *
+     * `{{media url="..."}}` directives (images inserted into an editor) are turned into URLs on $mediaUrl, because
+     * the CMS filter doesn't process directives inside a widget parameter.
+     *
      * @param mixed $value
      * @param bool $sanitize false returns the decoded HTML as entered (only for trusted content)
+     * @param string|null $mediaUrl media base URL used for `{{media}}` directives; null leaves them as they are
      * @return string
      */
-    public function html(mixed $value, bool $sanitize = true): string
+    public function html(mixed $value, bool $sanitize = true, ?string $mediaUrl = null): string
     {
         $html = $this->decode($value);
+        if ($mediaUrl !== null) {
+            $html = $this->expandMediaDirectives($html, $mediaUrl);
+        }
         if (!$sanitize || trim($html) === '') {
             return $html;
         }
 
         return $this->getPurifier()->purify($html);
+    }
+
+    /**
+     * Replaces `{{media url="path"}}` with the URL of the file on $mediaUrl.
+     *
+     * @param string $html decoded HTML
+     * @param string $mediaUrl
+     * @return string
+     */
+    public function expandMediaDirectives(string $html, string $mediaUrl): string
+    {
+        return (string)preg_replace_callback(
+            '/\{\{media\s+url\s*=\s*(["\'])(.*?)\1\s*\}\}|\{\{media\s+url\s*=\s*([^\s"\'}]+)\s*\}\}/i',
+            static fn (array $match): string => rtrim($mediaUrl, '/') . '/'
+                . ltrim(($match[3] ?? '') !== '' ? $match[3] : $match[2], '/'),
+            $html
+        );
     }
 
     /**
