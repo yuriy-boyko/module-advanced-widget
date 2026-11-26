@@ -156,16 +156,23 @@ class Repeatable extends Template implements FormElementRenderer
         if (is_array($this->getElement()->getValue())) {
             $rows = $this->getElement()->getValue();
             foreach ($rows as $index => $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
                 foreach ($row as $key => $value) {
-                    if (isset($row[$key]) && $row[$key] !== "" && strpos($key, "product") === 0) {
-                        try {
-                            $product = $this->productRepository->getById((int)$row[$key]);
-                            $rows[$index][$key . "_sku"] = $product->getSku();
-                            $rows[$index][$key . "_name"] = $product->getName();
-                            $rows[$index][$key . "_image"] = $this->imageHelper->init($product, 'product_listing_thumbnail')->getUrl();
-                        } catch (\Exception $e) {
-                            unset($rows[$index]);
-                        }
+                    if (!$this->isProductField((string)$key) || $value === '' || $value === null) {
+                        continue;
+                    }
+                    try {
+                        $product = $this->productRepository->getById((int)$value);
+                        $rows[$index][$key . "_sku"] = $product->getSku();
+                        $rows[$index][$key . "_name"] = $product->getName();
+                        $rows[$index][$key . "_image"] = $this->imageHelper->init($product, 'product_listing_thumbnail')->getUrl();
+                    } catch (\Exception $e) {
+                        // keep the row (and the stored id): only the product is gone
+                        $rows[$index][$key . "_sku"] = '';
+                        $rows[$index][$key . "_name"] = (string)__('Product ID %1 not found', (string)$value);
+                        $rows[$index][$key . "_image"] = '';
                     }
                 }
             }
@@ -175,6 +182,19 @@ class Repeatable extends Template implements FormElementRenderer
             $values = str_replace("'", '"', (string)$this->getElement()->getValue());
             return $this->decodeRowValues(json_decode(str_replace("&#039;", '"', $values), true) ?: []);
         }
+    }
+
+    /**
+     * Whether a row key holds a product id: product fields are named "product..." and get the display keys
+     * "<field>_sku", "<field>_name" and "<field>_image", which are not product fields themselves.
+     *
+     * @param string $key
+     * @return bool
+     */
+    protected function isProductField(string $key): bool
+    {
+        return str_starts_with($key, 'product')
+            && !preg_match('/_(sku|name|image)$/', $key);
     }
 
     /**

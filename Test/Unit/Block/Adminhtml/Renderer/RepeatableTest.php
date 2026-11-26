@@ -1,0 +1,91 @@
+<?php
+declare(strict_types=1);
+
+namespace MageOS\AdvancedWidget\Test\Unit\Block\Adminhtml\Renderer;
+
+use MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Repeatable;
+use MageOS\AdvancedWidget\Model\FieldValue;
+use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Helper\Image as ImageHelper;
+use Magento\Catalog\Model\Product;
+use Magento\Framework\Escaper;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\TestFramework\Unit\Helper\ObjectManager;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Magento's ObjectManager helper mocks every other constructor argument of the renderer.
+ */
+#[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
+class RepeatableTest extends TestCase
+{
+    private function renderer(array $rows): Repeatable
+    {
+        $product = $this->createStub(Product::class);
+        $product->method('getSku')->willReturn('24-MB04');
+        $product->method('getName')->willReturn('Strive Shoulder Pack');
+        $repository = $this->createStub(ProductRepositoryInterface::class);
+        $repository->method('getById')->willReturnCallback(
+            static function (int $id) use ($product) {
+                if ($id === 1) {
+                    return $product;
+                }
+                throw new NoSuchEntityException(__('No such product'));
+            }
+        );
+        $imageHelper = $this->createStub(ImageHelper::class);
+        $imageHelper->method('init')->willReturnSelf();
+        $imageHelper->method('getUrl')->willReturn('https://shop.test/thumb.jpg');
+
+        $objectManager = new ObjectManager($this);
+        // Magento\Backend\Block\Template falls back to the global object manager for these helpers
+        $objectManager->prepareObjectManager([
+            [\Magento\Framework\Json\Helper\Data::class, $this->createStub(\Magento\Framework\Json\Helper\Data::class)],
+            [\Magento\Directory\Helper\Data::class, $this->createStub(\Magento\Directory\Helper\Data::class)],
+        ]);
+        $renderer = $objectManager->getObject(Repeatable::class, [
+            'productRepository' => $repository,
+            'imageHelper' => $imageHelper,
+            'fieldValue' => new FieldValue(new Escaper()),
+        ]);
+        $element = $objectManager->getObject(\Magento\Framework\Data\Form\Element\Text::class);
+        $element->setValue($rows);
+        // what render() does before it renders the template
+        (fn () => $this->element = $element)->call($renderer);
+
+        return $renderer;
+    }
+
+    public function testRowWhoseProductWasDeletedIsKept(): void
+    {
+        $values = $this->renderer([
+            ['title' => 'existing', 'product' => '1'],
+            ['title' => 'deleted product', 'product' => '999'],
+            ['title' => 'no product', 'product' => ''],
+        ])->getValues();
+
+        $this->assertSame(['existing', 'deleted product', 'no product'], array_column($values, 'title'));
+        $this->assertSame('24-MB04', $values[0]['product_sku']);
+        $this->assertSame('Strive Shoulder Pack', $values[0]['product_name']);
+        $this->assertSame('999', $values[1]['product']);
+        $this->assertSame('Product ID 999 not found', $values[1]['product_name']);
+        $this->assertSame('', $values[1]['product_sku']);
+    }
+
+    public function testDisplayKeysOfAProductFieldAreNotLookedUpAsProducts(): void
+    {
+        $values = $this->renderer([
+            ['title' => 'row', 'product' => '1', 'product_sku' => 'OLD', 'product_name' => 'Old name', 'product_image' => 'x'],
+        ])->getValues();
+
+        $this->assertCount(1, $values);
+        $this->assertSame('24-MB04', $values[0]['product_sku']);
+    }
+
+    public function testRowValuesAreDecodedForTheForm(): void
+    {
+        $values = $this->renderer([['title' => 'Tom &amp;amp; Jerry &lt;b&gt;']])->getValues();
+
+        $this->assertSame('Tom & Jerry <b>', $values[0]['title']);
+    }
+}
