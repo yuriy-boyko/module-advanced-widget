@@ -75,7 +75,8 @@ On the frontend, resolve the stored path with `$block->getImageUrl('image')` (fr
 
 #### TextArea — `Block\WidgetField\TextArea`
 
-Plain multi-line text input (no HTML editor). Line breaks are preserved in the stored value.
+Plain multi-line text input (no HTML editor). Line breaks are preserved in the stored value. On the frontend print it with
+`$block->getTextWithBreaks('description')` (escaped, line breaks as `<br />`) or escape `$block->getText('description')` yourself.
 
 ```xml
 <parameter name="description" sort_order="20" required="false" visible="true" xsi:type="block">
@@ -86,7 +87,10 @@ Plain multi-line text input (no HTML editor). Line breaks are preserved in the s
 
 #### WYSIWYG — `Block\WidgetField\Wysiwyg`
 
-Full TinyMCE editor (variables and images enabled, nested widgets disabled). The stored value is HTML — don't `escapeHtml` it on the frontend; sanitize it instead, e.g. with `Block\Widgets\Template::stripTags()`, which ships with a sensible default tag whitelist.
+Full TinyMCE editor (variables and images enabled, nested widgets disabled). On the frontend print it with
+`$block->getHtml('content')`: it returns the HTML as the editor entered it, sanitized against an allow-list (see
+[Reading values on the frontend](#reading-values-on-the-frontend)). Don't print `getData('content')` directly: the value
+can arrive HTML-escaped (see the same section).
 
 ```xml
 <parameter name="content" sort_order="30" required="false" visible="true" xsi:type="block">
@@ -95,7 +99,7 @@ Full TinyMCE editor (variables and images enabled, nested widgets disabled). The
 </parameter>
 ```
 
-#### Title separator — `Block\WidgetField\Title`
+#### Title separator — `Block\Adminhtml\Renderer\Title`
 
 Purely visual: renders a heading/divider inside the widget form to group fields. It stores no meaningful value — the displayed text comes from the parameter's `<description>`. Don't read this parameter on the frontend.
 
@@ -103,9 +107,12 @@ Purely visual: renders a heading/divider inside the widget form to group fields.
 <parameter name="section_title" sort_order="40" required="false" visible="true" xsi:type="block">
     <label translate="true"> </label>
     <description translate="true"><![CDATA[<h2>Content</h2><hr/>]]></description>
-    <block class="MageOS\AdvancedWidget\Block\WidgetField\Title"/>
+    <block class="MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Title"/>
 </parameter>
 ```
+
+`Block\WidgetField\Title` is the form element renderer this block installs; it can't be used in `widget.xml` itself (the
+widget form fails to load).
 
 #### Repeatable rows — `Block\WidgetField\Rows`
 
@@ -174,11 +181,11 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 | Type | Admin control | Stored value |
 | --- | --- | --- |
 | `text` | Single-line text input | Plain string |
-| `textarea` | Multi-line text input | Plain string, line breaks preserved |
+| `textarea` | Multi-line text input | Plain string, line breaks preserved (print with `getRowText()`) |
 | `select` | Dropdown built from the `options` map | The selected option value |
 | `image` | Media gallery browser button | Media-relative path (resolve with `getImageUrlByPath()`) |
 | `product` | Product chooser grid | Product **ID** — see below |
-| `wysiwyg` | TinyMCE editor in the row modal | HTML string (same escaping caveats as the WYSIWYG parameter) |
+| `wysiwyg` | TinyMCE editor in the row modal | HTML string (print with `getRowHtml()`) |
 | `colorpicker` | [JSColor](https://jscolor.com/) picker (rgba format); starting color set via the row's `default` key | CSS color string, e.g. `rgba(255,255,255,1)` |
 
 Notes:
@@ -188,25 +195,53 @@ Notes:
 
 ### Reading values on the frontend
 
-Extend `MageOS\AdvancedWidget\Block\Widgets\AbstractColumns` in your widget block:
+Extend `MageOS\AdvancedWidget\Block\Widgets\AbstractColumns` in your widget block and print values through its helpers:
 
 ```php
-foreach ($this->getRepeatableField('repeatable_items') as $item) {
-    $title = $item['title'] ?? '';
-    $image = $this->getImageUrlByPath($item['image'] ?? '');
-    // ...
-}
+<h2><?= $escaper->escapeHtml($block->getText('title')) ?></h2>
+<div><?= /* @noEscape */ $block->getTextWithBreaks('description') ?></div>   <!-- TextArea -->
+<div><?= /* @noEscape */ $block->getHtml('content') ?></div>                  <!-- WYSIWYG -->
+<?php foreach ($block->getRepeatableField('repeatable_items') as $item): ?>
+    <h3><?= $escaper->escapeHtml($item['title'] ?? '') ?></h3>
+    <p><?= /* @noEscape */ $block->getRowText($item, 'text') ?></p>              <!-- textarea row field -->
+    <div><?= /* @noEscape */ $block->getRowHtml($item, 'html') ?></div>          <!-- wysiwyg row field -->
+    <img src="<?= $escaper->escapeUrl($block->getImageUrlByPath($item['image'] ?? '')) ?>" alt="">
+<?php endforeach; ?>
 ```
+
+Why the helpers: a value can reach the block HTML-escaped, once or more. The Page Builder "CMS Widget" element
+(`mage-os/module-page-builder-widget`) escapes text parameters before it builds the widget directive, and Page Builder stores
+the directive as text, which escapes it again; a widget inserted with the editor's "Insert Widget" button or as a widget
+instance arrives with fewer layers. The helpers remove every layer (`Model\FieldValue::decode()`), so they work for all of
+these. One limitation: an entity typed on purpose (the text `&lt;`) is decoded as well.
+
+`getHtml()` and `getRowHtml()` sanitize with HTMLPurifier (part of Magento). The default allow-list keeps the formatting the
+editor produces (paragraphs, headings, lists, tables, links, images, `class` and `style`) and removes scripts, event handlers,
+iframes and unsafe URLs. Change it with the `allowedHtml` and `allowedSchemes` arguments of `MageOS\AdvancedWidget\Model\FieldValue`
+in `di.xml`, or pass `false` as the last argument to get the decoded HTML unsanitized (trusted content only).
 
 Available helpers:
 
 | Method | Purpose |
 | --- | --- |
-| `getRepeatableField($name)` | Decoded array of row arrays for a repeatable parameter |
+| `getText($field)` | A text parameter as the editor entered it (decoded); escape it for the output context |
+| `getTextWithBreaks($field)` | A text parameter escaped for HTML, line breaks as `<br />` (TextArea) |
+| `getHtml($field, $sanitize = true)` | An HTML parameter (WYSIWYG), decoded and sanitized, ready to print |
+| `getRepeatableField($name)` | Rows of a repeatable parameter: an array of `field => value` arrays, string values decoded. Rows that can't be decoded give an empty list and a warning in the log instead of an error on the page |
+| `getRowText($row, $key)` / `getRowHtml($row, $key, $sanitize = true)` | The same as `getTextWithBreaks()` / `getHtml()` for a value of a row |
 | `getRepeatableFieldAsObject($name)` | Same rows as `DataObject`s (`$item->getTitle()`) |
 | `getImageUrl($field)` / `getImageUrlByPath($path)` | Resolve a stored media-relative path into a full media URL |
 | `getPreparedUrl($url)` | Normalize relative link values against the store base URL |
 | `getPreparedDescription($field)` | Replace `\EOL` markers with `<br />` |
+
+### How repeatable rows are stored
+
+The rows are saved inside the widget directive (`{{widget ... repeatable_items="..."}}`) in the format of Magento's
+`Magento\Widget\Helper\Conditions` (JSON whose reserved characters are replaced). Characters that format can't carry
+(backtick, `|`, `^`, braces, `%`, `< > & " '`) are written as JSON unicode escapes inside the strings, so any text an editor
+types is kept exactly, and the value is still read by the unchanged `Conditions::decode()`: rows saved by earlier versions are
+read as before. Rows saved by versions up to 1.2.5 that contained a backtick or `|` could not be stored correctly; when such
+a value can't be read, the admin form shows the field empty with a note, and saving the widget replaces it.
 
  
 ## 🔧 Installation

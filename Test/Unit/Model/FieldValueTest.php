@@ -1,0 +1,81 @@
+<?php
+declare(strict_types=1);
+
+namespace MageOS\AdvancedWidget\Test\Unit\Model;
+
+use MageOS\AdvancedWidget\Model\FieldValue;
+use Magento\Framework\Escaper;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+class FieldValueTest extends TestCase
+{
+    private FieldValue $fieldValue;
+
+    protected function setUp(): void
+    {
+        $this->fieldValue = new FieldValue(new Escaper());
+    }
+
+    public static function layers(): array
+    {
+        return [
+            'none' => ['<p>Hi & bye</p>', '<p>Hi & bye</p>'],
+            'one' => ['&lt;p&gt;Hi &amp; bye&lt;/p&gt;', '<p>Hi & bye</p>'],
+            'two (Page Builder CMS Widget element)' => ['&amp;lt;p&amp;gt;Hi &amp;amp; bye&amp;lt;/p&amp;gt;', '<p>Hi & bye</p>'],
+            'quotes' => ['say &amp;quot;hi&amp;quot; it&amp;#039;s', 'say "hi" it\'s'],
+            'plain' => ['a|b `c`', 'a|b `c`'],
+        ];
+    }
+
+    #[DataProvider('layers')]
+    public function testDecodeRemovesEveryEscapingLayer(string $stored, string $expected): void
+    {
+        $this->assertSame($expected, $this->fieldValue->decode($stored));
+    }
+
+    public function testDecodeOfNonScalarValues(): void
+    {
+        $this->assertSame('', $this->fieldValue->decode(null));
+        $this->assertSame('', $this->fieldValue->decode(['a']));
+        $this->assertSame('12', $this->fieldValue->decode(12));
+    }
+
+    public function testHtmlKeepsFormattingAndRemovesUnsafeMarkup(): void
+    {
+        $stored = htmlspecialchars(htmlspecialchars(
+            '<p style="color: red;">Hello <strong>bold</strong> <a href="https://example.com/?a=1&amp;b=2" target="_blank">link</a></p>'
+            . '<ul><li>one</li></ul><script>alert(1)</script><img src="x" onerror="alert(2)">'
+            . '<a href="javascript:alert(3)">bad</a><iframe src="https://evil.example"></iframe>'
+        ));
+
+        $html = $this->fieldValue->html($stored);
+
+        $this->assertStringContainsString('<strong>bold</strong>', $html);
+        $this->assertStringContainsString('<li>one</li>', $html);
+        $this->assertStringContainsString('style="color:#FF0000;"', $html);
+        $this->assertStringContainsString('href="https://example.com/?a=1&amp;b=2"', $html);
+        $this->assertStringNotContainsString('<script', $html);
+        $this->assertStringNotContainsString('onerror', $html);
+        $this->assertStringNotContainsString('javascript:', $html);
+        $this->assertStringNotContainsString('<iframe', $html);
+    }
+
+    public function testHtmlWithoutSanitizingReturnsTheDecodedValue(): void
+    {
+        $this->assertSame('<script>x</script>', $this->fieldValue->html('&amp;lt;script&amp;gt;x&amp;lt;/script&amp;gt;', false));
+    }
+
+    public function testHtmlOfAnEmptyValue(): void
+    {
+        $this->assertSame('', $this->fieldValue->html(null));
+    }
+
+    public function testTextWithBreaksEscapesAndKeepsLineBreaks(): void
+    {
+        $this->assertSame(
+            "Line &lt;b&gt;one&lt;/b&gt; &amp; more<br />\nline two",
+            $this->fieldValue->textWithBreaks("Line &amp;lt;b&amp;gt;one&amp;lt;/b&amp;gt; &amp;amp; more\nline two")
+        );
+    }
+}

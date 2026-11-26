@@ -3,34 +3,45 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\Plugin;
 
+use MageOS\AdvancedWidget\Model\RepeatableValueEncoder;
+use Magento\Framework\App\ObjectManager;
 use Magento\Widget\Helper\Conditions;
 
 class SaveRepeatableItems
 {
     /**
-     * @param Conditions $conditions
+     * @var RepeatableValueEncoder
      */
-    public function __construct(
-        protected Conditions $conditions
-    )
-    {}
+    protected RepeatableValueEncoder $encoder;
 
     /**
+     * @param Conditions $conditions
+     * @param RepeatableValueEncoder|null $encoder
+     */
+    public function __construct(
+        protected Conditions $conditions,
+        ?RepeatableValueEncoder $encoder = null
+    ) {
+        $this->encoder = $encoder ?: ObjectManager::getInstance()->get(RepeatableValueEncoder::class);
+    }
+
+    /**
+     * Encodes the rows of repeatable parameters so they fit in the widget directive.
+     *
      * @param \Magento\Widget\Model\Widget $subject
-     * @param $type
-     * @param $params
-     * @param $asIs
+     * @param mixed $type
+     * @param mixed $params
+     * @param mixed $asIs
      * @return array
      */
     public function beforeGetWidgetDeclaration(
         \Magento\Widget\Model\Widget $subject,
         $type,
-        $params,
-        $asIs
-    ): array
-    {
-        foreach ($params as $name => $value) {
-            if (str_contains($name, 'repeatable_') && is_array($value)) {
+        $params = [],
+        $asIs = true
+    ): array {
+        foreach ((array)$params as $name => $value) {
+            if (str_contains((string)$name, 'repeatable_') && is_array($value)) {
                 $params[$name] = $this->serialize($value);
             }
         }
@@ -43,6 +54,6 @@ class SaveRepeatableItems
      */
     public function serialize(array $value): string
     {
-        return str_replace("\"", "|", $this->conditions->encode($value));
+        return $this->encoder->encode($value);
     }
 }
