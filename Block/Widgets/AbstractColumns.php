@@ -109,7 +109,7 @@ class AbstractColumns extends Template implements BlockInterface
      */
     public function getHtml(string $field, bool $sanitize = true): string
     {
-        return $this->fieldValue->html($this->getData($field), $sanitize);
+        return $this->fieldValue->html($this->getData($field), $sanitize, $this->getMediaUrl());
     }
 
     /**
@@ -134,7 +134,7 @@ class AbstractColumns extends Template implements BlockInterface
      */
     public function getRowHtml(array $row, string $key, bool $sanitize = true): string
     {
-        return $this->fieldValue->html($row[$key] ?? '', $sanitize);
+        return $this->fieldValue->html($row[$key] ?? '', $sanitize, $this->getMediaUrl());
     }
 
     /**

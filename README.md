@@ -76,6 +76,13 @@ media gallery inserts the path with the media folder (`/media/wysiwyg/hero/image
 `getImageUrlByPath()` accept that, a media-relative path, a `{{media url="..."}}` directive and absolute or CDN URLs, and
 always return a full URL of the store's media base.
 
+How the insert works: the image fields (this one and the `image` row field) open the media gallery with the request
+parameter `widget/1`. Only for such a gallery the module replaces the insert action (`advanced_widget/image/chooser`) and
+allows static URLs, because a widget parameter can't hold a `{{media}}` directive. Every other editor (CMS pages and
+blocks, product and category descriptions, Page Builder) keeps Magento's own insert and the "Use Static URLs for Media
+Content in WYSIWYG" setting. A custom field that opens the gallery should add the same parameter
+(`MageOS\AdvancedWidget\Model\WidgetFieldRequest::PARAM`).
+
 #### TextArea — `Block\WidgetField\TextArea`
 
 Plain multi-line text input (no HTML editor). Line breaks are preserved in the stored value. On the frontend print it with
@@ -94,6 +101,10 @@ Full TinyMCE editor (variables and images enabled, nested widgets disabled). On 
 `$block->getHtml('content')`: it returns the HTML as the editor entered it, sanitized against an allow-list (see
 [Reading values on the frontend](#reading-values-on-the-frontend)). Don't print `getData('content')` directly: the value
 can arrive HTML-escaped (see the same section).
+
+Images inserted with the media gallery are `{{media url="..."}}` directives in the editor's HTML. The CMS filter doesn't
+process directives inside a widget parameter, so `getHtml()` and `getRowHtml()` turn them into URLs of the store's media
+base.
 
 ```xml
 <parameter name="content" sort_order="30" required="false" visible="true" xsi:type="block">

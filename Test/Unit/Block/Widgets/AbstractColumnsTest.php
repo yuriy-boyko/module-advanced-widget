@@ -96,6 +96,17 @@ class AbstractColumnsTest extends TestCase
         $this->assertSame('', $block->getText('missing'));
     }
 
+    public function testHtmlHelpersTurnMediaDirectivesIntoUrls(): void
+    {
+        $block = $this->block(['body' => '<img src="{{media url="wysiwyg/a.jpg"}}" alt="" />']);
+
+        $this->assertSame('<img src="https://shop.test/media/wysiwyg/a.jpg" alt="" />', $block->getHtml('body'));
+        $this->assertSame(
+            '<img src="https://shop.test/media/wysiwyg/b.jpg" alt="" />',
+            $block->getRowHtml(['html' => '<img src="{{media url=&quot;wysiwyg/b.jpg&quot;}}" alt="" />'], 'html')
+        );
+    }
+
     public function testRowHelpers(): void
     {
         $block = $this->block([]);

@@ -33,21 +33,53 @@ class Chooser extends \Magento\Cms\Controller\Adminhtml\Wysiwyg\Images\OnInsert
     }
 
     /**
+     * Returns the inserted image the way a widget parameter stores it.
+     *
+     * An image path becomes root-relative (`/media/wysiwyg/a.jpg`); in an `<img>` tag (editor in textarea
+     * mode) the store URL becomes `/` as well. URLs on another host (a CDN media URL) are kept.
+     *
      * @return Raw
      * @throws NoSuchEntityException
      */
     public function execute(): Raw
     {
         $data = $this->getRequest()->getParams();
-        $mediaUrl = $this->storeManager->getStore()->getBaseUrl(UrlInterface::URL_TYPE_WEB);
-        $content = $this->getInsertImageContent->execute(
-            $data['filename'],
-            (bool) $data['force_static_path'],
-            (bool) $data['as_is'],
-            isset($data['store']) ? (int) $data['store'] : null
+        $renderAsTag = (bool)($data['as_is'] ?? false);
+        $content = (string)$this->getInsertImageContent->execute(
+            (string)($data['filename'] ?? ''),
+            (bool)($data['force_static_path'] ?? false),
+            $renderAsTag,
+            isset($data['store']) ? (int)$data['store'] : null
         );
-        $content = str_replace($mediaUrl, '', (string)$content);
-        $content = '/' . ltrim($content, '/');
-        return $this->resultRawFactory->create()->setContents($content);
+
+        return $this->resultRawFactory->create()->setContents($this->toWidgetValue($content, $renderAsTag));
+    }
+
+    /**
+     * @param string $content
+     * @param bool $renderAsTag
+     * @return string
+     * @throws NoSuchEntityException
+     */
+    protected function toWidgetValue(string $content, bool $renderAsTag): string
+    {
+        $baseUrls = array_unique([
+            $this->storeManager->getStore()->getBaseUrl(UrlInterface::URL_TYPE_WEB, true),
+            $this->storeManager->getStore()->getBaseUrl(UrlInterface::URL_TYPE_WEB, false),
+        ]);
+
+        if ($renderAsTag) {
+            return str_replace($baseUrls, '/', $content);
+        }
+        foreach ($baseUrls as $baseUrl) {
+            if (str_starts_with($content, $baseUrl)) {
+                return '/' . ltrim(substr($content, strlen($baseUrl)), '/');
+            }
+        }
+        if (preg_match('#^([a-z][a-z0-9+.-]*:)?//#i', $content)) {
+            return $content;
+        }
+
+        return '/' . ltrim($content, '/');
     }
 }
