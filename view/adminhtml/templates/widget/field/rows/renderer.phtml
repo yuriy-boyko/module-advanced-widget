@@ -282,7 +282,7 @@ $parameterName = $block->getParameterName();
         window.<?= /** @noEscape */ $htmlId; ?>RowsControl = <?= /** @noEscape */ $htmlId; ?>RowsControl;
 
         <?php foreach ($block->getValues() as $rowData): ?>
-            <?= /** @noEscape */ $htmlId; ?>RowsControl.addItem(<?= /** @noEscape */ json_encode($rowData); ?>);
+            <?= /** @noEscape */ $htmlId; ?>RowsControl.addItem(<?= /** @noEscape */ json_encode($rowData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>);
         <?php endforeach; ?>
 
         $j('#repeatable_widget_<?= $htmlId; ?>').closest('form.admin__field')

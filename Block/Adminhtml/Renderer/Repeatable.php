@@ -17,6 +17,8 @@ use Magento\Framework\Serialize\Serializer\Json as JsonSerializer;
 use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Asset\Repository as AssetRepository;
 use Magento\Store\Model\Store;
+use MageOS\AdvancedWidget\Model\FieldValue;
+use Magento\Framework\App\ObjectManager;
 
 class Repeatable extends Template implements FormElementRenderer
 {
@@ -32,6 +34,11 @@ class Repeatable extends Template implements FormElementRenderer
     protected string $_repeaterTemplate = 'MageOS_AdvancedWidget::widget/field/rows/renderer/repeater-template.phtml';
 
     /**
+     * @var FieldValue
+     */
+    protected FieldValue $fieldValue;
+
+    /**
      * @var string
      */
     protected string $_repeaterEditModalTemplate = 'MageOS_AdvancedWidget::widget/field/rows/renderer/repeater-edit-modal-template.phtml';
@@ -44,6 +51,7 @@ class Repeatable extends Template implements FormElementRenderer
      * @param ImageHelper $imageHelper
      * @param array $customFields
      * @param array $data
+     * @param FieldValue|null $fieldValue
      */
     public function __construct(
         protected Context $context,
@@ -54,9 +62,11 @@ class Repeatable extends Template implements FormElementRenderer
         protected JsonSerializer $jsonSerializer,
         protected AssetRepository $assetRepository,
         protected array $customFields = [],
-        array $data = []
+        array $data = [],
+        ?FieldValue $fieldValue = null
     ) {
         parent::__construct($context, $data);
+        $this->fieldValue = $fieldValue ?: ObjectManager::getInstance()->get(FieldValue::class);
     }
 
     /**
@@ -160,11 +170,33 @@ class Repeatable extends Template implements FormElementRenderer
                 }
             }
             $values = json_encode($rows);
-            return json_decode($values, true) ?: [];
+            return $this->decodeRowValues(json_decode($values, true) ?: []);
         } else {
             $values = str_replace("'", '"', (string)$this->getElement()->getValue());
-            return json_decode(str_replace("&#039;", '"', $values), true) ?: [];
+            return $this->decodeRowValues(json_decode(str_replace("&#039;", '"', $values), true) ?: []);
         }
+    }
+
+    /**
+     * Row values as the editor entered them: the stored values can be HTML-escaped (the CMS Widget element escapes text
+     * parameters before saving), and the row templates escape them again for the form.
+     *
+     * @param array $rows
+     * @return array
+     */
+    protected function decodeRowValues(array $rows): array
+    {
+        foreach ($rows as $index => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            foreach ($row as $key => $value) {
+                if (is_string($value)) {
+                    $rows[$index][$key] = $this->fieldValue->decode($value);
+                }
+            }
+        }
+        return $rows;
     }
 
     /**

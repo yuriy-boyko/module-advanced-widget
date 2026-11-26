@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+### Added
+- Frontend helpers in `Block\Widgets\AbstractColumns` for text and HTML parameters: `getText()`, `getTextWithBreaks()`, `getHtml()` (sanitized with HTMLPurifier against a configurable allow-list), and `getRowText()` / `getRowHtml()` for row values. They remove the HTML escaping a value can arrive with (the Page Builder "CMS Widget" element escapes parameters, and Page Builder escapes the stored directive again), so HTML from WYSIWYG fields renders as HTML.
+- `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.
+- Composer dependency `ezyang/htmlpurifier` (`^4.14`), used by `getHtml()` / `getRowHtml()`. Recent Magento versions already install it, but older ones don't require it.
+### Fixed
+- Repeatable rows lost text or could no longer be read when a value contained a backtick, `|`, `^[`, `^]` or `%`: such characters are now stored as JSON unicode escapes. The format is still read by Magento's `Conditions::decode()`, and rows saved by earlier versions are read as before.
+- A repeatable value that can't be decoded no longer breaks the storefront page (empty list, warning in the log) or the admin widget form (empty field with a note).
+- Text and wysiwyg row fields showed HTML-escaped text when the widget was opened again in the admin.
+- Row values printed into the admin form script are JSON-escaped for the script context.
+- README: the title separator is `Block\Adminhtml\Renderer\Title` (`Block\WidgetField\Title` breaks the widget form); WYSIWYG and TextArea output documented with the new helpers.
+
 ## 1.2.5
 ### Fixed
 - adminhtml css
