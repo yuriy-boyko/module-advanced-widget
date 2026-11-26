@@ -172,34 +172,50 @@ class AbstractColumns extends Template implements BlockInterface
     }
 
     /**
+     * Full URL of an image value. Accepts every form an image field can hold: a media-relative path (`wysiwyg/a.jpg`), a
+     * path with the media folder (`/media/wysiwyg/a.jpg`, `/pub/media/...`, as the media gallery inserts it), a
+     * `{{media url="..."}}` directive, or an absolute / protocol-relative URL (returned as it is, e.g. a CDN). An empty
+     * value gives an empty string.
+     *
      * @param string $path
      * @return string
      * @throws NoSuchEntityException
      */
     public function getImageUrlByPath(string $path): string
     {
-        return $this->_storeManager
-                ->getStore()
-                ->getBaseUrl(UrlInterface::URL_TYPE_MEDIA) . $path;
+        $path = trim($this->fieldValue->decode($path));
+        if ($path === '') {
+            return '';
+        }
+        if (preg_match('/^\{\{media\s+url=(["\']?)([^"\'}]+)\1\s*\}\}$/i', $path, $directive)) {
+            $path = trim($directive[2]);
+        }
+        if (preg_match('#^(?:[a-z][a-z0-9+.\-]*:)?//#i', $path)) {
+            return $path;
+        }
+        $mediaUrl = $this->getMediaUrl();
+        $normalized = '/' . ltrim($path, '/');
+        $mediaPath = '/' . trim((string)parse_url($mediaUrl, PHP_URL_PATH), '/') . '/';
+        foreach (array_unique([$mediaPath, '/pub/media/', '/media/']) as $prefix) {
+            if ($prefix !== '//' && str_starts_with($normalized, $prefix)) {
+                $normalized = substr($normalized, strlen($prefix) - 1);
+                break;
+            }
+        }
+
+        return rtrim($mediaUrl, '/') . '/' . ltrim($normalized, '/');
     }
 
     /**
+     * Full URL of the image stored in a parameter (see getImageUrlByPath()).
+     *
      * @param string $imageField
      * @return string
      * @throws NoSuchEntityException
      */
     public function getImageUrl(string $imageField = 'image'): string
     {
-        $url = (string)$this->getData($imageField);
-        if (!$url) {
-            return '';
-        }
-
-        if (!str_starts_with($url, $this->getMediaUrl())) {
-            return $this->getMediaUrl() . '/' . $url;
-        }
-
-        return $url;
+        return $this->getImageUrlByPath((string)$this->getData($imageField));
     }
 
     /**
@@ -214,21 +230,27 @@ class AbstractColumns extends Template implements BlockInterface
     }
 
     /**
-     * @param $urlLink
+     * A link value ready for href: absolute URLs, protocol-relative URLs, other schemes (`mailto:`, `tel:`), anchors
+     * (`#top`) and query-only links are returned as they are; a relative path (`about-us`, `/gear/bags.html?x=1#y`) becomes
+     * a URL of the current store with the path kept exactly as typed (no trailing slash is added).
+     *
+     * @param mixed $urlLink
      * @return string
      */
     public function getPreparedUrl($urlLink): string
     {
-        $urlLink = (string)$urlLink;
-        $preparedLink = $urlLink;
-        if (!str_contains($urlLink, 'http')) {
-            $urlLink = explode('?', $urlLink);
-            $preparedLink = $this->getUrl(trim($urlLink[0], '/'));
-            if (!empty($urlLink[1])) {
-                $preparedLink = rtrim($preparedLink, '/') . '?' . $urlLink[1];
-            }
+        $url = trim($this->fieldValue->decode((string)$urlLink));
+        if ($url === '' || preg_match('#^(?:[a-z][a-z0-9+.\-]*:|//|\#|\?)#i', $url)) {
+            return $url;
         }
-        return $preparedLink;
+        $suffix = '';
+        $position = strcspn($url, '?#');
+        if ($position < strlen($url)) {
+            $suffix = substr($url, $position);
+            $url = substr($url, 0, $position);
+        }
+
+        return $this->_urlBuilder->getDirectUrl(ltrim($url, '/')) . $suffix;
     }
 
     /**

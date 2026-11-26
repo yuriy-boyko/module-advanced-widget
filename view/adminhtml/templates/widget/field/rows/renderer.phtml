@@ -298,7 +298,7 @@ $parameterName = $block->getParameterName();
         colorPickerInputs.each(function(index, element) {
             let value = $j(element).attr('value');
             var colorPicker = new JSColor(element, {
-                value: value ? value : '#FFFFFF',
+                value: value ? value : ($j(element).attr('data-default') || '#FFFFFF'),
                 format:'rgba',
                 required: false
             });

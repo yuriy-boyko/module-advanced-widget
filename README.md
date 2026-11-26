@@ -71,7 +71,10 @@ Renders a text input with a "Choose Image..." button that opens the Magento medi
 </parameter>
 ```
 
-On the frontend, resolve the stored path with `$block->getImageUrl('image')` (from `Block\Widgets\AbstractColumns`) — it prefixes the store media base URL when the value isn't already absolute.
+On the frontend, resolve the stored value with `$block->getImageUrl('image')` (from `Block\Widgets\AbstractColumns`). The
+media gallery inserts the path with the media folder (`/media/wysiwyg/hero/image.jpg`); `getImageUrl()` and
+`getImageUrlByPath()` accept that, a media-relative path, a `{{media url="..."}}` directive and absolute or CDN URLs, and
+always return a full URL of the store's media base.
 
 #### TextArea — `Block\WidgetField\TextArea`
 
@@ -183,7 +186,7 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 | `text` | Single-line text input | Plain string |
 | `textarea` | Multi-line text input | Plain string, line breaks preserved (print with `getRowText()`) |
 | `select` | Dropdown built from the `options` map | The selected option value |
-| `image` | Media gallery browser button | Media-relative path (resolve with `getImageUrlByPath()`) |
+| `image` | Media gallery browser button | Image path as the media gallery inserts it (resolve with `getImageUrlByPath()`) |
 | `product` | Product chooser grid | Product **ID** — see below |
 | `wysiwyg` | TinyMCE editor in the row modal | HTML string (print with `getRowHtml()`) |
 | `colorpicker` | [JSColor](https://jscolor.com/) picker (rgba format); starting color set via the row's `default` key | CSS color string, e.g. `rgba(255,255,255,1)` |
@@ -191,7 +194,7 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 Notes:
 
 - `text` and `textarea` are built in; `select`, `image`, `product`, `wysiwyg` and `colorpicker` are registered as custom field types in `etc/adminhtml/di.xml` (the `customFields` argument of `Block\Adminhtml\Renderer\Repeatable`). Third-party modules can register additional types through the same DI argument — each entry pairs a `type` name with a JS component and a `.phtml` partial.
-- **`product`**: the field key must start with `product` — the admin renderer then auto-populates the sibling display keys `<field>_sku`, `<field>_name` and `<field>_image` for the row list. On the frontend, load the product from the stored ID; `ViewModel\ProductData::getProductById()` does this and pre-resolves `mageos_main_image`, `mageos_swatch_image`, `mageos_small_image` and `mageos_thumb_image` URLs on the product.
+- **`product`**: the field key must start with `product` (and must not end with `_sku`, `_name` or `_image`) — the admin renderer then auto-populates the sibling display keys `<field>_sku`, `<field>_name` and `<field>_image` for the row list. On the frontend, load the product from the stored ID; `ViewModel\ProductData::getProductById()` does this and pre-resolves `mageos_main_image`, `mageos_swatch_image`, `mageos_small_image` and `mageos_thumb_image` URLs on the product.
 
 ### Reading values on the frontend
 
@@ -231,7 +234,7 @@ Available helpers:
 | `getRowText($row, $key)` / `getRowHtml($row, $key, $sanitize = true)` | The same as `getTextWithBreaks()` / `getHtml()` for a value of a row |
 | `getRepeatableFieldAsObject($name)` | Same rows as `DataObject`s (`$item->getTitle()`) |
 | `getImageUrl($field)` / `getImageUrlByPath($path)` | Resolve a stored media-relative path into a full media URL |
-| `getPreparedUrl($url)` | Normalize relative link values against the store base URL |
+| `getPreparedUrl($url)` | A link value for `href`: absolute URLs, `mailto:`/`tel:`, `//host`, `#anchor` and `?query` links stay as typed; a relative path (`about-us`, `/gear/bags.html?x=1`) becomes a store URL with the exact path |
 | `getPreparedDescription($field)` | Replace `\EOL` markers with `<br />` |
 
 ### How repeatable rows are stored

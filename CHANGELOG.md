@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - A repeatable value that can't be decoded no longer breaks the storefront page (empty list, warning in the log) or the admin widget form (empty field with a note).
 - Text and wysiwyg row fields showed HTML-escaped text when the widget was opened again in the admin.
 - Row values printed into the admin form script are JSON-escaped for the script context.
+- Image URLs: `getImageUrl()` / `getImageUrlByPath()` gave `.../media//path` and broke absolute URLs; they now accept every form an image field holds (`wysiwyg/a.jpg`, `/media/wysiwyg/a.jpg` as the media gallery inserts it, `{{media url="..."}}`, absolute and CDN URLs).
+- Links: `getPreparedUrl()` treated any value containing "http" as absolute, sent `#anchor`, `tel:` and `//host` links through the URL builder, and added a trailing slash (`gear.html/`); it now keeps those as typed and builds store URLs with the exact path.
+- Product picker in rows: allowed only to full-access admins (the ACL resource `MageOS_AdvancedWidget::widget_instance` doesn't exist); it now uses `Magento_Widget::widget_instance`, like Magento's widget product chooser.
+- A row whose product was deleted was removed from the widget when it was opened again; it is now kept and shows "Product ID … not found". The `<field>_sku/_name/_image` display keys are no longer looked up as product ids.
+- Colorpicker rows started white instead of their `default` colour when the widget was opened again.
+- `module.xml` sequence and `composer.json` now list the Magento modules the code uses (Backend, Store, Catalog, Cms, framework).
 - README: the title separator is `Block\Adminhtml\Renderer\Title` (`Block\WidgetField\Title` breaks the widget form); WYSIWYG and TextArea output documented with the new helpers.
 
 ## 1.2.5

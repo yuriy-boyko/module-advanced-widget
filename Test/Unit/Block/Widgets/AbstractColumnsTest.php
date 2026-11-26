@@ -10,6 +10,9 @@ use Magento\Framework\Data\Wysiwyg\Normalizer;
 use Magento\Framework\Escaper;
 use Magento\Framework\Serialize\Serializer\Json;
 use Magento\Framework\TestFramework\Unit\Helper\ObjectManager;
+use Magento\Framework\UrlInterface;
+use Magento\Store\Model\Store;
+use Magento\Store\Model\StoreManagerInterface;
 use Magento\Framework\View\Element\Template\Context;
 use Magento\Widget\Helper\Conditions;
 use PHPUnit\Framework\TestCase;
@@ -32,6 +35,14 @@ class AbstractColumnsTest extends TestCase
         $context = $this->createStub(Context::class);
         $context->method('getLogger')->willReturn($this->logger);
         $context->method('getEscaper')->willReturn(new Escaper());
+        $store = $this->createStub(Store::class);
+        $store->method('getBaseUrl')->willReturn('https://shop.test/media/');
+        $storeManager = $this->createStub(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($store);
+        $context->method('getStoreManager')->willReturn($storeManager);
+        $urlBuilder = $this->createStub(UrlInterface::class);
+        $urlBuilder->method('getDirectUrl')->willReturnCallback(fn (string $path) => 'https://shop.test/' . $path);
+        $context->method('getUrlBuilder')->willReturn($urlBuilder);
 
         return (new ObjectManager($this))->getObject(AbstractColumns::class, [
             'conditionsHelper' => new Conditions(new Json(), new Normalizer()),
@@ -93,5 +104,54 @@ class AbstractColumnsTest extends TestCase
         $this->assertSame("a &lt;b&gt;<br />\nb", $block->getRowText($row, 'text'));
         $this->assertSame('<p>Hi</p>', $block->getRowHtml($row, 'html'));
         $this->assertSame('', $block->getRowHtml($row, 'missing'));
+    }
+
+    public static function imageValues(): array
+    {
+        return [
+            'media-relative path' => ['wysiwyg/a.jpg', 'https://shop.test/media/wysiwyg/a.jpg'],
+            'path with media folder (media gallery insert)' => ['/media/wysiwyg/a.jpg', 'https://shop.test/media/wysiwyg/a.jpg'],
+            'path with pub/media' => ['/pub/media/wysiwyg/a.jpg', 'https://shop.test/media/wysiwyg/a.jpg'],
+            'leading slash' => ['/wysiwyg/a.jpg', 'https://shop.test/media/wysiwyg/a.jpg'],
+            'media directive' => ['{{media url="wysiwyg/a.jpg"}}', 'https://shop.test/media/wysiwyg/a.jpg'],
+            'escaped media directive' => ['{{media url=&quot;wysiwyg/a.jpg&quot;}}', 'https://shop.test/media/wysiwyg/a.jpg'],
+            'absolute URL (CDN)' => ['https://cdn.example.com/a.jpg', 'https://cdn.example.com/a.jpg'],
+            'store media URL' => ['https://shop.test/media/wysiwyg/a.jpg', 'https://shop.test/media/wysiwyg/a.jpg'],
+            'protocol-relative URL' => ['//cdn.example.com/a.jpg', '//cdn.example.com/a.jpg'],
+            'empty' => ['', ''],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('imageValues')]
+    public function testImageUrls(string $value, string $expected): void
+    {
+        $block = $this->block(['image' => $value]);
+
+        $this->assertSame($expected, $block->getImageUrlByPath($value));
+        $this->assertSame($expected, $block->getImageUrl('image'));
+    }
+
+    public static function linkValues(): array
+    {
+        return [
+            'absolute' => ['https://example.com/a', 'https://example.com/a'],
+            'protocol-relative' => ['//cdn.example.com/x', '//cdn.example.com/x'],
+            'mailto' => ['mailto:a@b.c', 'mailto:a@b.c'],
+            'tel' => ['tel:+39123', 'tel:+39123'],
+            'anchor' => ['#top', '#top'],
+            'query only' => ['?page=2', '?page=2'],
+            'relative path' => ['about-us', 'https://shop.test/about-us'],
+            'leading slash, .html kept without trailing slash' => ['/gear/bags.html', 'https://shop.test/gear/bags.html'],
+            'query and fragment kept' => ['/sale?x=1&y=2#list', 'https://shop.test/sale?x=1&y=2#list'],
+            'path containing "http"' => ['/blog/http-guide', 'https://shop.test/blog/http-guide'],
+            'escaped' => ['/sale?x=1&amp;amp;y=2', 'https://shop.test/sale?x=1&y=2'],
+            'empty' => ['', ''],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('linkValues')]
+    public function testPreparedUrl(string $value, string $expected): void
+    {
+        $this->assertSame($expected, $this->block([])->getPreparedUrl($value));
     }
 }

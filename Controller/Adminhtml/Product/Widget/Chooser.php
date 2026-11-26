@@ -12,7 +12,7 @@ use Magento\Framework\View\LayoutFactory;
 
 class Chooser extends \Magento\Backend\App\Action implements HttpPostActionInterface
 {
-    public const ADMIN_RESOURCE = 'MageOS_AdvancedWidget::widget_instance';
+    public const ADMIN_RESOURCE = 'Magento_Widget::widget_instance';
 
     /**
      * @param Context $context
