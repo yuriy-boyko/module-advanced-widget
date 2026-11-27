@@ -45,7 +45,7 @@ $isRequired = isset($fieldData['required']) && $fieldData['required'];
         </a>
         <div class="actions">
             <button type="button" class="action-remove" data-linked-input="parameters[<?= $parameterName; ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]">
-                <span><?= /** @noEscape */ $escaper->escapeJs(__('Delete image')); ?></span>
+                <span><?= $escaper->escapeHtml(__('Delete image')); ?></span>
             </button>
         </div>
     </div>

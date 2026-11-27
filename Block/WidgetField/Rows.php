@@ -51,7 +51,7 @@ class Rows extends Template
     {
         /** @var Repeatable $fieldRenderer */
         $fieldRenderer = $this->getLayout()->createBlock(Repeatable::class);
-        if (str_contains((string)$element->getName(), 'repeatable_') && !empty($element->getValue())) {
+        if (!empty($element->getValue())) {
             try {
                 $element->setData('value', $this->encoder->decode($element->getValue()));
             } catch (InvalidArgumentException $e) {

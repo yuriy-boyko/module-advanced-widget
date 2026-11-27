@@ -75,7 +75,8 @@ class AbstractColumns extends Template implements BlockInterface
                 }
             }
         }
-        return $rows;
+        // a list in the order of the admin table (rows moved there keep their original index as key)
+        return array_values($rows);
     }
 
     /**

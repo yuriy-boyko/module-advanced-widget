@@ -2,6 +2,10 @@
     &.repeatable_widget {
         > .admin__field-label {
             text-align: left;
+            // the table is below the label: the label gets the whole width instead of the label column
+            width: auto;
+            float: none;
+            display: block;
         }
         > .admin__field-control {
             width: calc(~'100% - 24px');

@@ -31,7 +31,7 @@ $isRequired = isset($fieldData['required']) && $fieldData['required'];
         class="widget-option select admin__control-select <?php if ($isRequired): ?>required-entry _required valid<?php endif; ?>">
     <?php foreach ($fieldData['options'] as $value => $label): ?>
         <option value="<?= /** @noEscape */ $value; ?>"
-        <% if(data.<?= $fieldName ?> == String(\'<?= $escaper->escapeJs($value); ?>\')){ %> selected="selected" <% } %>
+        <% if(data.<?= $fieldName ?> == String('<?= $escaper->escapeJs($value); ?>')){ %> selected="selected" <% } %>
         >
             <?= /** @noEscape */ $label; ?>
         </option>

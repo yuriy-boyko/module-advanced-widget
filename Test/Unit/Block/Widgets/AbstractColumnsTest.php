@@ -74,6 +74,16 @@ class AbstractColumnsTest extends TestCase
         $this->assertSame([['title' => 'Tom & Jerry']], $block->getRepeatableField('repeatable_items'));
     }
 
+    /**
+     * Rows moved in the admin table keep the index they were created with; the block returns them as a list.
+     */
+    public function testReorderedRowsAreReturnedAsAListInTheirOrder(): void
+    {
+        $block = $this->block(['repeatable_items' => [2 => ['title' => 'c'], 0 => ['title' => 'a'], 1 => ['title' => 'b']]]);
+
+        $this->assertSame([['title' => 'c'], ['title' => 'a'], ['title' => 'b']], $block->getRepeatableField('repeatable_items'));
+    }
+
     public function testUndecodableRowsAreLoggedAndGiveNoRows(): void
     {
         $this->logger = $this->createMock(LoggerInterface::class);

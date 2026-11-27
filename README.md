@@ -130,7 +130,7 @@ widget form fails to load).
 
 #### Repeatable rows — `Block\WidgetField\Rows`
 
-The headline feature: unlimited sortable rows, each with its own field set. The parameter **name must start with `repeatable_`** — both the save plugin (`Plugin\SaveRepeatableItems`) and the admin renderer detect repeatable values by that prefix. A widget can have several repeatable parameters, each with its own `Rows` subclass.
+The headline feature: unlimited sortable rows, each with its own field set. A parameter is repeatable when its block is a `Rows` subclass (or a virtual type of one); the save plugin (`Plugin\SaveRepeatableItems`) finds such parameters in the widget configuration, so the name is free. Start it with `repeatable_` anyway: that is the fallback when the widget configuration isn't available, and it keeps the parameter recognisable. A widget can have several repeatable parameters, each with its own `Rows` subclass. Repeatable parameters work in widget directives (CMS content, the Page Builder CMS Widget element) and in widget instances (Content > Widgets); a block reads them the same way in both with `getRepeatableField()`.
 
 ```xml
 <parameter name="repeatable_items" xsi:type="block" sort_order="50" required="false" visible="true">
@@ -270,6 +270,12 @@ a value can't be read, the admin form shows the field empty with a note, and sav
     bin/magento module:enable MageOS_AdvancedWidget
     bin/magento setup:upgrade
     ```
+
+3. Deploy the admin styles. The rows table (drag handle, full-width layout) is styled by the module's admin LESS, which
+   is part of the admin `styles.css`. In production mode `bin/magento setup:static-content:deploy` includes it. In
+   developer mode an admin `styles.css` compiled before the module was installed is not compiled again: delete it
+   (`pub/static/adminhtml/Magento/backend/*/css/styles.css` and `var/view_preprocessed/pub/static/adminhtml`) so it is
+   rebuilt on the next admin page.
 
 ## 🤝 Changelog
 
