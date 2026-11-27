@@ -42,6 +42,9 @@
     <type name="Magento\Widget\Model\Widget">
         <plugin name="mageos_save_widget_repeatable_items" type="MageOS\AdvancedWidget\Plugin\SaveRepeatableItems"/>
     </type>
+    <type name="Magento\Widget\Model\Widget\Instance">
+        <plugin name="mageos_widget_instance_repeatable_items" type="MageOS\AdvancedWidget\Plugin\WidgetInstanceRepeatableItems"/>
+    </type>
     <type name="Magento\Cms\Block\Adminhtml\Wysiwyg\Images\Content">
         <plugin name="mageos_wysiwyg_image_content" type="MageOS\AdvancedWidget\Plugin\WysiwygImagePlugin"/>
     </type>

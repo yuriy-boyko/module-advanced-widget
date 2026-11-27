@@ -10,9 +10,16 @@ use Magento\Framework\Escaper;
 $element = $block->getElement();
 $htmlId = $element->getHtmlId();
 $htmlName = $element->getName();
-$id = uniqid();
+$id = bin2hex(random_bytes(8));
 $rows = $block->getRows();
 $parameterName = $block->getParameterName();
+// columns of the table: sort handle, the fields shown in the table (preview not false), actions
+$visibleColumns = count(array_filter($rows, static fn ($row) => !isset($row['preview']) || $row['preview'] !== false));
+/** A PHP value as a JavaScript literal, safe inside the script tag */
+$js = static fn ($value): string => (string)json_encode(
+    $value,
+    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
+);
 ?>
 <div class="repeatable_widget admin__field field" id="repeatable_widget_<?= $htmlId; ?>">
     <label class="label admin__field-label">
@@ -34,7 +41,7 @@ $parameterName = $block->getParameterName();
             <tbody id="<?= $escaper->escapeHtmlAttr(/** @noEscape */ $htmlId); ?>_container"></tbody>
             <tfoot>
             <tr>
-                <td  class="col-actions-add" colspan="<?= (int) count($rows) + 1; ?>">
+                <td  class="col-actions-add" colspan="<?= (int) $visibleColumns + 2; ?>">
                     <?= $block->getAddButtonHtml(); ?>
                 </td>
             </tr>
@@ -63,7 +70,7 @@ $parameterName = $block->getParameterName();
         'Magento_Ui/js/modal/modal',
         'underscore',
         <?php foreach ($this->getCustomFields() as $customFieldName => $customFieldData): ?>
-        '<?= $customFieldData['component'] ?>',
+        <?= /* @noEscape */ $js($customFieldData['component']) ?>,
         <?php endforeach; ?>
         'prototype',
         'mage/adminhtml/form',
@@ -75,18 +82,18 @@ $parameterName = $block->getParameterName();
         modal,
         _<?php foreach ($this->getCustomFields() as $customFieldName => $customFieldData): ?>,<?= $customFieldName?> <?php endforeach; ?>
     ) {
-        let <?= /** @noEscape */ $htmlId; ?>RowsTemplate = '<?= $block->getRepeaterTemplate($element, $rows, $parameterName); ?>';
+        let <?= /** @noEscape */ $htmlId; ?>RowsTemplate = <?= /* @noEscape */ $js($block->getRepeaterTemplate($element, $rows, $parameterName)); ?>;
 
-        let <?= /** @noEscape */ $htmlId; ?>EditRowTemplate = '<?= $block->getRepeaterEditModalTemplate($element, $rows, $parameterName); ?>';
+        let <?= /** @noEscape */ $htmlId; ?>EditRowTemplate = <?= /* @noEscape */ $js($block->getRepeaterEditModalTemplate($element, $rows, $parameterName)); ?>;
 
         <?php foreach ($this->getCustomFields() as $customFieldName => $customFieldData): ?>
-        let <?= $customFieldName ?>Row = ['<?= $customFieldData['type']; ?>'];
+        let <?= /* @noEscape */ $customFieldName ?>Row = [<?= /* @noEscape */ $js($customFieldData['type']); ?>];
         <?php endforeach; ?>
 
         <?php foreach ($block->getRows() as $fieldName => $rowData): ?>
             <?php foreach ($this->getCustomFields() as $customFieldName => $customFieldData): ?>
                 <?php if ($rowData['type'] == $customFieldData['type']): ?>
-                    <?= $customFieldName ?>Row.push('<?= /** @noEscape */ $fieldName; ?>');
+                    <?= /* @noEscape */ $customFieldName ?>Row.push(<?= /* @noEscape */ $js((string)$fieldName); ?>);
                 <?php endif; ?>
             <?php endforeach; ?>
         <?php endforeach; ?>
@@ -95,21 +102,23 @@ $parameterName = $block->getParameterName();
             template: mageTemplate(<?= /** @noEscape */ $htmlId; ?>RowsTemplate),
             editTemplate: mageTemplate(<?=  /** @noEscape */ $htmlId; ?>EditRowTemplate),
             itemsCount: 0,
+            // index of the next row: never reused, a deleted row's fields are gone but other rows keep their index
+            nextIndex: 0,
             uploadImageUrl: '<?= $escaper->escapeJs($escaper->escapeUrl($block->getUploadButtonOnClickActionUrl())); ?>?isAjax=true&current_tree_path=d3lzaXd5Zw--',
             mediaUrl: '<?= $escaper->escapeJs($escaper->escapeUrl($block->getMediaUrl())); ?>',
             rows: [],
             addItem: function () {
                 let self = this,
                     data = {
-                        index: this.itemsCount
+                        index: this.nextIndex
                     },
                     dataTmpl = {
                         <?php foreach ($block->getRows() as $fieldName => $rowData): ?>
-                            <?= /** @noEscape */ $fieldName ?>: "",
+                            <?= /* @noEscape */ $js((string)$fieldName) ?>: "",
                             <?php foreach ($this->getCustomFields() as $customFieldName => $customFieldData): ?>
                             <?php if ($rowData['type'] == $customFieldData['type'] && isset($customFieldData['dataTmpl']) && is_array($customFieldData['dataTmpl'])): ?>
                             <?php foreach ($customFieldData['dataTmpl'] as $suffixName => $suffix): ?>
-                            <?= /** @noEscape */ $fieldName . $suffix ?>: "",
+                            <?= /* @noEscape */ $js($fieldName . $suffix) ?>: "",
                             <?php endforeach; ?>
                             <?php endif; ?>
                             <?php endforeach; ?>
@@ -133,12 +142,13 @@ $parameterName = $block->getParameterName();
                 });
 
                 <?php foreach ($this->getCustomFields() as $customFieldName => $customFieldData): ?>
-                <?= $customFieldName; ?>('<?= $htmlId; ?>', '<?= $id; ?>', this, '<?= $parameterName ?>', data, data.index, false);
+                <?= $customFieldName; ?>(<?= /* @noEscape */ $js($htmlId) ?>, <?= /* @noEscape */ $js($id) ?>, this, <?= /* @noEscape */ $js($parameterName) ?>, data, data.index, false);
                 <?php endforeach; ?>
 
                 self.initSortable('<?= /** @noEscape */ $htmlId; ?>');
 
                 this.itemsCount++;
+                this.nextIndex++;
             },
 
             initSortable(htmlId) {
@@ -172,13 +182,6 @@ $parameterName = $block->getParameterName();
                         data[field] = input.val();
                     }
                 });
-                $j(tr).find('input, select, textarea').each(function () {
-                    let input = $j(this);
-                    let field = input.attr("name") ? input.attr("name").split('[').pop().split(']')[0] : '';
-                    if (field) {
-                        data[field] = input.val();
-                    }
-                });
 
                 data.index = index;
                 data.parameterName = parameterName;
@@ -191,7 +194,7 @@ $parameterName = $block->getParameterName();
                     type: 'slide',
                     responsive: true,
                     innerScroll: true,
-                    title: 'Edit Row',
+                    title: <?= /* @noEscape */ $js((string)__('Edit Row')) ?>,
                     modalClass: 'repeatable_widget_edit_modal',
                     opened: function () {
                         self._editRowModal(data, index, this);
@@ -200,7 +203,7 @@ $parameterName = $block->getParameterName();
                         $j(this).html("");
                     },
                     buttons: [{
-                        text: 'Save',
+                        text: <?= /* @noEscape */ $js((string)__('Save')) ?>,
                         class: 'action-default scalable action-primary add-widget',
                         click: function () {
                             data = [];
@@ -234,7 +237,7 @@ $parameterName = $block->getParameterName();
                     for (const [key, value] of Object.entries(extractedData)) {
 
                         <?php foreach ($this->getCustomFields() as $customFieldName => $customFieldData): ?>
-                        if (key === '<?= $customFieldData['type']; ?>') {
+                        if (key === <?= /* @noEscape */ $js($customFieldData['type']); ?>) {
                             continue;
                         }
                         <?php endforeach; ?>
@@ -272,7 +275,7 @@ $parameterName = $block->getParameterName();
             },
             _editRowModal: function(data, index, modal) {
                 <?php foreach ($this->getCustomFields() as $customFieldName => $customFieldData): ?>
-                <?= $customFieldName; ?>('<?= $htmlId; ?>', '<?= $id; ?>', this, '<?= $parameterName ?>', data, index, true, modal);
+                <?= $customFieldName; ?>(<?= /* @noEscape */ $js($htmlId) ?>, <?= /* @noEscape */ $js($id) ?>, this, <?= /* @noEscape */ $js($parameterName) ?>, data, index, true, modal);
                 <?php endforeach; ?>
             }
         };
@@ -296,6 +299,10 @@ $parameterName = $block->getParameterName();
         // initialize color picker
         let colorPickerInputs = $j('[data-type="colorpicker"]');
         colorPickerInputs.each(function(index, element) {
+            if (element.jscolor) {
+                // initialised by another rows field of the same form (each one runs this for the whole page)
+                return;
+            }
             let value = $j(element).attr('value');
             var colorPicker = new JSColor(element, {
                 value: value ? value : ($j(element).attr('data-default') || '#FFFFFF'),

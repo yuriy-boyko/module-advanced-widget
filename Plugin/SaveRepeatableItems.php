@@ -3,9 +3,13 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\Plugin;
 
+use MageOS\AdvancedWidget\Block\WidgetField\Rows;
 use MageOS\AdvancedWidget\Model\RepeatableValueEncoder;
 use Magento\Framework\App\ObjectManager;
+use Magento\Framework\DataObject;
+use Magento\Framework\ObjectManager\ConfigInterface as ObjectManagerConfig;
 use Magento\Widget\Helper\Conditions;
+use Throwable;
 
 class SaveRepeatableItems
 {
@@ -15,14 +19,23 @@ class SaveRepeatableItems
     protected RepeatableValueEncoder $encoder;
 
     /**
+     * @var ObjectManagerConfig
+     */
+    protected ObjectManagerConfig $objectManagerConfig;
+
+    /**
      * @param Conditions $conditions
      * @param RepeatableValueEncoder|null $encoder
+     * @param ObjectManagerConfig|null $objectManagerConfig
      */
     public function __construct(
         protected Conditions $conditions,
-        ?RepeatableValueEncoder $encoder = null
+        ?RepeatableValueEncoder $encoder = null,
+        ?ObjectManagerConfig $objectManagerConfig = null
     ) {
         $this->encoder = $encoder ?: ObjectManager::getInstance()->get(RepeatableValueEncoder::class);
+        $this->objectManagerConfig = $objectManagerConfig
+            ?: ObjectManager::getInstance()->get(ObjectManagerConfig::class);
     }
 
     /**
@@ -40,20 +53,81 @@ class SaveRepeatableItems
         $params = [],
         $asIs = true
     ): array {
-        foreach ((array)$params as $name => $value) {
-            if (str_contains((string)$name, 'repeatable_') && is_array($value)) {
-                $params[$name] = $this->serialize($value);
-            }
-        }
-        return [$type, $params, $asIs];
+        return [$type, $this->encodeRepeatableParams($subject, $type, (array)$params), $asIs];
     }
 
     /**
+     * The parameters with the rows of repeatable parameters encoded as a string.
+     *
+     * @param \Magento\Widget\Model\Widget $widget
+     * @param mixed $type widget type (block class)
+     * @param array $params
+     * @return array
+     */
+    public function encodeRepeatableParams(\Magento\Widget\Model\Widget $widget, $type, array $params): array
+    {
+        $parameters = $this->getParameterConfig($widget, $type);
+        foreach ($params as $name => $value) {
+            if (is_array($value) && $this->isRepeatable((string)$name, $parameters)) {
+                $params[$name] = $this->serialize($value);
+            }
+        }
+
+        return $params;
+    }
+
+    /**
+     * A parameter is repeatable when its block is a Rows field. Without a widget config (unknown type) the name
+     * decides: it must start with `repeatable_`.
+     *
+     * @param string $name
+     * @param array<string, mixed>|null $parameters
+     * @return bool
+     */
+    protected function isRepeatable(string $name, ?array $parameters): bool
+    {
+        if ($parameters === null || !isset($parameters[$name])) {
+            return str_starts_with($name, 'repeatable_');
+        }
+        $parameter = $parameters[$name];
+        $helperBlock = $parameter instanceof DataObject ? $parameter->getData('helper_block') : null;
+        $class = $helperBlock instanceof DataObject ? (string)$helperBlock->getData('type') : '';
+        if ($class === '') {
+            return false;
+        }
+        $class = ltrim((string)$this->objectManagerConfig->getInstanceType($class), '\\');
+
+        return is_a($class, Rows::class, true);
+    }
+
+    /**
+     * @param \Magento\Widget\Model\Widget $widget
+     * @param mixed $type
+     * @return array<string, mixed>|null
+     */
+    protected function getParameterConfig(\Magento\Widget\Model\Widget $widget, $type): ?array
+    {
+        if (!is_string($type) || $type === '') {
+            return null;
+        }
+        try {
+            $parameters = $widget->getConfigAsObject($type)->getData('parameters');
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_array($parameters) && $parameters !== [] ? $parameters : null;
+    }
+
+    /**
+     * The rows encoded for the directive, as a list in the order they were posted.
+     *
      * @param array $value
      * @return string
      */
     public function serialize(array $value): string
     {
-        return $this->encoder->encode($value);
+        // the form posts each row under the index it was created with; store them as a list in the order shown
+        return $this->encoder->encode(array_values($value));
     }
 }

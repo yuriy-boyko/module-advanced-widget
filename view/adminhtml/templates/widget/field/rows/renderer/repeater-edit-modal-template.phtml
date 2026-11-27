@@ -21,7 +21,7 @@ $parameterName = $block->getData('parameterName');
         ?>
         <div class="admin__field field <?= $isRequired ? ' required _required': ''; ?>">
             <label class="label admin__field-label">
-                <span><?= /** @noEscape */ $escaper->escapeJs($fieldData["label"]); ?></span>
+                <span><?= $escaper->escapeHtml($fieldData["label"]); ?></span>
             </label>
             <div class="admin__field-control control">
                 <?php if ($fieldData['type'] === 'text'): ?>
@@ -51,7 +51,7 @@ $parameterName = $block->getData('parameterName');
                 <?= $block->addCustomField($fieldName, $fieldData['type'], $parameterName, $htmlId, $htmlName, $fieldData, true); ?>
 
                 <?php if (isset($fieldData["description"])): ?>
-                <div class="note admin__field-note"><?= /** @noEscape */ $escaper->escapeJs($fieldData["description"]); ?></div>
+                <div class="note admin__field-note"><?= $escaper->escapeHtml($fieldData["description"]); ?></div>
                 <?php endif; ?>
             </div>
         </div>
