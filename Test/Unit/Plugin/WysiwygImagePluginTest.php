@@ -6,6 +6,7 @@ namespace MageOS\AdvancedWidget\Test\Unit\Plugin;
 use MageOS\AdvancedWidget\Plugin\WysiwygImagePlugin;
 use Magento\Cms\Block\Adminhtml\Wysiwyg\Images\Content;
 use Magento\Framework\App\RequestInterface;
+use Magento\Framework\Serialize\Serializer\Json;
 use PHPUnit\Framework\TestCase;
 
 class WysiwygImagePluginTest extends TestCase
@@ -15,7 +16,7 @@ class WysiwygImagePluginTest extends TestCase
         $request = $this->createStub(RequestInterface::class);
         $request->method('getParam')->willReturnMap([['widget', null, $widgetParam]]);
 
-        return new WysiwygImagePlugin($request);
+        return new WysiwygImagePlugin($request, new Json());
     }
 
     private function content(): Content
@@ -34,15 +35,24 @@ class WysiwygImagePluginTest extends TestCase
      */
     public function testOtherEditorsKeepMagentosInsert(): void
     {
-        $url = $this->plugin(null)->aroundGetOnInsertUrl($this->content(), static fn () => 'cms/wysiwyg_images/onInsert');
+        $setup = '{"headerText":"Media \"A\"","onInsertUrl":"https:\/\/shop.test\/onInsert","showBreadcrumbs":true}';
 
-        $this->assertSame('cms/wysiwyg_images/onInsert', $url);
+        $this->assertSame($setup, $this->plugin(null)->afterGetFilebrowserSetupObject($this->content(), $setup));
     }
 
     public function testWidgetFieldsUseTheModulesInsert(): void
     {
-        $url = $this->plugin('1')->aroundGetOnInsertUrl($this->content(), static fn () => 'cms/wysiwyg_images/onInsert');
+        $setup = '{"headerText":"Media \"A\"","onInsertUrl":"https:\/\/shop.test\/onInsert","showBreadcrumbs":true}';
 
-        $this->assertSame('advanced_widget/image/chooser?widget=1', $url);
+        $result = $this->plugin('1')->afterGetFilebrowserSetupObject($this->content(), $setup);
+
+        $this->assertSame(
+            [
+                'headerText' => 'Media "A"',
+                'onInsertUrl' => 'advanced_widget/image/chooser?widget=1',
+                'showBreadcrumbs' => true,
+            ],
+            json_decode($result, true)
+        );
     }
 }
