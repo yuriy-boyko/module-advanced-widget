@@ -48,6 +48,8 @@ class RepeatableTest extends TestCase
             'imageHelper' => $imageHelper,
             'fieldValue' => new FieldValue(new Escaper()),
         ]);
+        // the block takes the escaper from its context, which is mocked
+        (fn () => $this->_escaper = new Escaper())->call($renderer);
         $element = $objectManager->getObject(\Magento\Framework\Data\Form\Element\Text::class);
         $element->setValue($rows);
         // what render() does before it renders the template
@@ -87,5 +89,31 @@ class RepeatableTest extends TestCase
         $values = $this->renderer([['title' => 'Tom &amp;amp; Jerry &lt;b&gt;']])->getValues();
 
         $this->assertSame('Tom & Jerry <b>', $values[0]['title']);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('descriptions')]
+    public function testDescriptionKeepsOnlySimpleFormatting(string $description, string $expected): void
+    {
+        $this->assertSame($expected, $this->renderer([])->escapeDescription($description));
+    }
+
+    /**
+     * @return array<string, string[]>
+     */
+    public static function descriptions(): array
+    {
+        return [
+            'plain text' => ['26 x 26px', '26 x 26px'],
+            'quote and backslash' => ["The card's path C:\\temp", 'The card&#039;s path C:\temp'],
+            'formatting' => ['<strong>Title, Text</strong>: only the label', '<strong>Title, Text</strong>: only the label'],
+            'line break' => ['one<br/>two', 'one<br>two'],
+            'event handler' => ['<b onclick="x()">b</b>', '<b>b</b>'],
+            'other tag only' => ['<script>x()</script>', '&lt;script&gt;x()&lt;/script&gt;'],
+            'other tag next to formatting' => ['<b>b</b><img src="x" onerror="x()">', '<b>b</b>'],
+            'escaped tag stays text' => ['<b>b</b> &lt;i&gt;', '<b>b</b> &lt;i&gt;'],
+            'less-than sign' => ['height < 5px', 'height &lt; 5px'],
+            'tag name that only starts alike' => ['<base href="x">', '&lt;base href=&quot;x&quot;&gt;'],
+            'empty' => ['', ''],
+        ];
     }
 }

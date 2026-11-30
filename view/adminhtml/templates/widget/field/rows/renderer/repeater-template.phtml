@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-use Magento\Backend\Block\Template;
+use MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Repeatable;
 use Magento\Framework\Escaper;
 
-/** @var Template $block */
+/** @var Repeatable $block */
 /** @var Escaper $escaper */
 
 $element = $block->getData('element');
@@ -30,7 +30,7 @@ $parameterName = $block->getData('parameterName');
             <?php if (isset($fieldData["description"])): ?>
                 <div class="admin__field-<?= /** @noEscape */ "{$htmlId}_{$fieldName}"; ?> admin__field-tooltip">
                     <span class="admin__field-tooltip-action action-help" tabindex="0"></span>
-                    <div class="admin__field-tooltip-content"><?= $escaper->escapeHtml((string)$fieldData["description"]); ?></div>
+                    <div class="admin__field-tooltip-content"><?= /* @noEscape */ $block->escapeDescription($fieldData["description"]); ?></div>
                 </div>
             <?php endif; ?>
             <?php if ($fieldData['type'] === 'text'): ?>
