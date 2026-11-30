@@ -145,10 +145,30 @@ $js = static fn ($value): string => (string)json_encode(
                 <?= $customFieldName; ?>(<?= /* @noEscape */ $js($htmlId) ?>, <?= /* @noEscape */ $js($id) ?>, this, <?= /* @noEscape */ $js($parameterName) ?>, data, data.index, false);
                 <?php endforeach; ?>
 
+                this.initColorPickers();
                 self.initSortable('<?= /** @noEscape */ $htmlId; ?>');
 
                 this.itemsCount++;
                 this.nextIndex++;
+            },
+
+            // a picker writes its colour (the stored one or the field's default) into its input
+            initColorPickers() {
+                $j('#<?= /** @noEscape */ $htmlId ?>_container [data-type="colorpicker"]').each(function (index, element) {
+                    if (element.jscolor) {
+                        return;
+                    }
+                    let value = $j(element).attr('value');
+                    let colorPicker = new JSColor(element, {
+                        value: value ? value : ($j(element).attr('data-default') || '#FFFFFF'),
+                        format: 'rgba',
+                        required: false
+                    });
+
+                    $j(element).on('changeValue', function (e) {
+                        colorPicker.fromString(e.value);
+                    });
+                });
             },
 
             initSortable(htmlId) {
@@ -295,24 +315,5 @@ $js = static fn ($value): string => (string)json_encode(
                 }
             });
 
-
-        // initialize color picker
-        let colorPickerInputs = $j('[data-type="colorpicker"]');
-        colorPickerInputs.each(function(index, element) {
-            if (element.jscolor) {
-                // initialised by another rows field of the same form (each one runs this for the whole page)
-                return;
-            }
-            let value = $j(element).attr('value');
-            var colorPicker = new JSColor(element, {
-                value: value ? value : ($j(element).attr('data-default') || '#FFFFFF'),
-                format:'rgba',
-                required: false
-            });
-
-            $j(element).on('changeValue', function(e) {
-                colorPicker.fromString(e.value);
-            });
-        })
     });
 </script>
