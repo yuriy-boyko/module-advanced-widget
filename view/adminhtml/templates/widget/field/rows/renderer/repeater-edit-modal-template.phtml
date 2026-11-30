@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-use Magento\Backend\Block\Template;
+use MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Repeatable;
 use Magento\Framework\Escaper;
 
-/** @var Template $block */
+/** @var Repeatable $block */
 /** @var Escaper $escaper */
 
 $element = $block->getData('element');
@@ -51,7 +51,7 @@ $parameterName = $block->getData('parameterName');
                 <?= $block->addCustomField($fieldName, $fieldData['type'], $parameterName, $htmlId, $htmlName, $fieldData, true); ?>
 
                 <?php if (isset($fieldData["description"])): ?>
-                <div class="note admin__field-note"><?= $escaper->escapeHtml($fieldData["description"]); ?></div>
+                <div class="note admin__field-note"><?= /* @noEscape */ $block->escapeDescription($fieldData["description"]); ?></div>
                 <?php endif; ?>
             </div>
         </div>

@@ -106,6 +106,14 @@ Images inserted with the media gallery are `{{media url="..."}}` directives in t
 process directives inside a widget parameter, so `getHtml()` and `getRowHtml()` turn them into URLs of the store's media
 base.
 
+> **Upgrading from 1.2.x:** up to 1.2.5 the module forced static media URLs in every editor, so with Magento's new media
+> gallery an inserted image was stored as a URL. Now it is stored as a `{{media url="..."}}` directive (unless "Use Static
+> URLs for Media Content in WYSIWYG" is enabled). Templates that print a WYSIWYG parameter without `getHtml()` /
+> `getRowHtml()`, for example `html_entity_decode($block->getData('content'))`, print the directive as text, and newly
+> inserted images don't show. Values saved before are not affected. Update such templates to `getHtml()`; a block that
+> doesn't extend `AbstractColumns` can extend it, or use `MageOS\AdvancedWidget\Model\FieldValue::html()` with the store's
+> media URL, or pass the decoded value through `Magento\Cms\Model\Template\FilterProvider`.
+
 ```xml
 <parameter name="content" sort_order="30" required="false" visible="true" xsi:type="block">
     <label translate="true">Rich content</label>
@@ -186,7 +194,7 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 | `type` | One of the row field types below |
 | `required` | Adds admin-side validation on the row |
 | `preview` | `true` → editable directly in the collapsed row list; `false` → only in the row's edit modal |
-| `description` | Tooltip text next to the field |
+| `description` | Tooltip text next to the field (a note in the edit modal). Simple formatting tags and links work (`<strong>`, `<em>`, `<br>`, `<code>`, `<a href>`, ...); everything else is escaped or removed |
 | `options` | `value => label` map, `select` type only |
 | `default` | Starting color for a `colorpicker` field, e.g. `#FF0000` or `rgba(0,0,0,1)`; falls back to `#FFFFFF` |
 

@@ -25,6 +25,11 @@ class Repeatable extends Template implements FormElementRenderer
 {
 
     /**
+     * Tags a row field description can use.
+     */
+    private const DESCRIPTION_TAGS = ['a', 'b', 'strong', 'i', 'em', 'u', 'code', 'small', 'span', 'br', 'p', 'ul', 'ol', 'li'];
+
+    /**
      * @var string
      */
     protected $_template = 'MageOS_AdvancedWidget::widget/field/rows/renderer.phtml';
@@ -222,6 +227,28 @@ class Repeatable extends Template implements FormElementRenderer
             }
         }
         return $rows;
+    }
+
+    /**
+     * The description of a row field, escaped except for simple formatting tags and links. Any other tag shows as text
+     * when the description has no allowed tag, and is removed (its text kept) when it has.
+     *
+     * @param mixed $description
+     * @return string
+     */
+    public function escapeDescription($description): string
+    {
+        $description = (string)$description;
+        $tags = implode('|', self::DESCRIPTION_TAGS);
+        if (preg_match('#<(?:' . $tags . ')(?:\s[^>]*)?/?>#i', $description)) {
+            $html = (string)$this->_escaper->escapeHtml($description, self::DESCRIPTION_TAGS);
+            if ($html !== '') {
+                return $html;
+            }
+            // markup the escaper can't parse: show the text as written
+        }
+
+        return (string)$this->_escaper->escapeHtml($description);
     }
 
     /**
