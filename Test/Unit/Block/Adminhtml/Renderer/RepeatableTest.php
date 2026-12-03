@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class RepeatableTest extends TestCase
 {
-    private function renderer(array $rows): Repeatable
+    private function renderer(array $rows, array $definitions = []): Repeatable
     {
         $product = $this->createStub(Product::class);
         $product->method('getSku')->willReturn('24-MB04');
@@ -54,6 +54,10 @@ class RepeatableTest extends TestCase
         $element->setValue($rows);
         // what render() does before it renders the template
         (fn () => $this->element = $element)->call($renderer);
+        if ($definitions) {
+            // what Rows::prepareElementHtml() passes: the row class's field definitions
+            $renderer->setRows($definitions);
+        }
 
         return $renderer;
     }
@@ -82,6 +86,34 @@ class RepeatableTest extends TestCase
 
         $this->assertCount(1, $values);
         $this->assertSame('24-MB04', $values[0]['product_sku']);
+    }
+
+    public function testOnlyFieldsDeclaredAsProductAreLookedUp(): void
+    {
+        $values = $this->renderer(
+            [['product_label' => 'Best seller', 'featured' => '1', 'title' => 'row']],
+            [
+                'product_label' => ['label' => 'Label', 'type' => 'text'],
+                'featured' => ['label' => 'Product', 'type' => 'product'],
+                'title' => ['label' => 'Title', 'type' => 'text'],
+            ]
+        )->getValues();
+
+        $this->assertSame('Best seller', $values[0]['product_label']);
+        $this->assertArrayNotHasKey('product_label_name', $values[0]);
+        $this->assertSame('24-MB04', $values[0]['featured_sku']);
+        $this->assertSame('Strive Shoulder Pack', $values[0]['featured_name']);
+    }
+
+    public function testDeclaredProductFieldWhoseProductWasDeletedKeepsTheRow(): void
+    {
+        $values = $this->renderer(
+            [['product' => '999', 'title' => 'row']],
+            ['product' => ['label' => 'Product', 'type' => 'product'], 'title' => ['label' => 'Title', 'type' => 'text']]
+        )->getValues();
+
+        $this->assertSame('row', $values[0]['title']);
+        $this->assertSame('Product ID 999 not found', $values[0]['product_name']);
     }
 
     public function testRowValuesAreDecodedForTheForm(): void

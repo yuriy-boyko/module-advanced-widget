@@ -195,14 +195,20 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * Whether a row key holds a product id: product fields are named "product..." and get the display keys
-     * "<field>_sku", "<field>_name" and "<field>_image", which are not product fields themselves.
+     * Whether a row key holds a product id: the fields the row class declares with type "product". Without row
+     * definitions (a renderer used on its own), the keys named "product..." are product fields, except their display
+     * keys "<field>_sku", "<field>_name" and "<field>_image".
      *
      * @param string $key
      * @return bool
      */
     protected function isProductField(string $key): bool
     {
+        $fields = $this->getRows();
+        if (is_array($fields) && $fields) {
+            return is_array($fields[$key] ?? null) && ($fields[$key]['type'] ?? null) === 'product';
+        }
+
         return str_starts_with($key, 'product')
             && !preg_match('/_(sku|name|image)$/', $key);
     }
