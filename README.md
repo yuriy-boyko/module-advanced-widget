@@ -235,7 +235,7 @@ Why the helpers: a value can reach the block HTML-escaped, once or more. The Pag
 (`mage-os/module-page-builder-widget`) escapes text parameters before it builds the widget directive, and Page Builder stores
 the directive as text, which escapes it again; a widget inserted with the editor's "Insert Widget" button or as a widget
 instance arrives with fewer layers. The helpers remove every layer (`Model\FieldValue::decode()`), so they work for all of
-these. One limitation: an entity typed on purpose (the text `&lt;`) is decoded as well.
+these. One limitation: an entity typed on purpose (the text `&lt;`) is decoded as well (see "Known limitations").
 
 `getHtml()` and `getRowHtml()` sanitize with HTMLPurifier (part of Magento). The default allow-list keeps the formatting the
 editor produces (paragraphs, headings, lists, tables, links, images, `class` and `style`) and removes scripts, event handlers,
@@ -264,6 +264,17 @@ The rows are saved inside the widget directive (`{{widget ... repeatable_items="
 types is kept exactly, and the value is still read by the unchanged `Conditions::decode()`: rows saved by earlier versions are
 read as before. Rows saved by versions up to 1.2.5 that contained a backtick or `|` could not be stored correctly; when such
 a value can't be read, the admin form shows the field empty with a note, and saving the widget replaces it.
+
+### Known limitations
+
+Text typed in a WYSIWYG field (top-level or row) that looks like a tag, such as `<b>`, becomes a real tag on the page: the
+editor stores it as `&lt;b&gt;`, and the helpers remove every escaping layer a value arrives with (see "Reading values on
+the frontend"), so the entity that was meant as text is decoded too. In a text or TextArea field, a typed entity shows as
+its character: `&amp;` shows as `&`.
+
+Quotes, braces, `%` sequences and line breaks in top-level values are kept in the CMS Widget element and with the
+editor's "Insert Widget" button by `mage-os/module-page-builder-widget` (see its README, "Values Magento's directive parser
+would change").
 
  
 ## 🔧 Installation
