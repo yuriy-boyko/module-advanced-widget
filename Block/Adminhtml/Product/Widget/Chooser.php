@@ -193,7 +193,9 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
             $id
         );
 
-        return '<div id="mageos_modal_product_selection" style="display:none;">' .
+        // one grid per rows field: the id ties the grid to its field (product.js opens it by this id)
+        return '<div id="mageos_modal_product_selection_' . $this->escapeHtmlAttr((string)$id) . '"'
+            . ' class="mageos-modal-product-selection" style="display:none;">' .
         $chooser->toHtml() .
         '</div>';
     }
