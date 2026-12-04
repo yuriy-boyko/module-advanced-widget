@@ -90,7 +90,7 @@ define(['jquery', 'underscore'], function($, _) {
                     title: 'Select Product',
                     buttons: []
                 };
-                let modal = $("#mageos_modal_product_selection");
+                let modal = $("#mageos_modal_product_selection_" + id);
                 modal.modal(options);
                 window.mageosEditProductModalInput = input;
                 window.productSelectionModal = modal;
