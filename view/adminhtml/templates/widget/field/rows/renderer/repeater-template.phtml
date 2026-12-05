@@ -13,7 +13,7 @@ $htmlName = $element->getName();
 $fields = $block->getData('fields');
 $parameterName = $block->getData('parameterName');
 ?>
-<tr data-id="<%- data.index %>" data-parameter-name="<?= $parameterName ?>" class="<?= /** @noEscape */ $htmlId; ?>">
+<tr data-id="<%- data.index %>" data-parameter-name="<?= $escaper->escapeHtmlAttr($parameterName) ?>" class="<?= $escaper->escapeHtmlAttr($htmlId) ?>">
     <td class="order-handle"><span class="icon-grid"></span></td>
     <?php $editModalActive = false; ?>
     <?php foreach ($fields as $fieldName => $fieldData): ?>
@@ -38,7 +38,7 @@ $parameterName = $block->getData('parameterName');
                        type="text"
                        id="<?= /** @noEscape */ "{$fieldName}_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
                        name="<?= /** @noEscape */ $htmlName; ?>[<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
-                       value="<%- data.<?=  $fieldName; ?> %>"
+                       value="<%- data.<?= /** @noEscape */ $fieldName; ?> %>"
                        <?php if ($isRequired): ?>
                        aria-invalid="false"
                        <?php endif; ?>
@@ -55,16 +55,17 @@ $parameterName = $block->getData('parameterName');
                           class="widget-option input-textarea admin__control-text <?php if ($isRequired): ?>required-entry _required valid<?php endif; ?>"><%- data.<?= /** @noEscape */ $fieldName; ?> %></textarea>
             <?php endif; ?>
 
-            <?= $block->addCustomField($fieldName, $fieldData['type'], $parameterName, $htmlId, $htmlName, $fieldData); ?>
+            <?= /* @noEscape */ $block->addCustomField($fieldName, $fieldData['type'], $parameterName, $htmlId, $htmlName, $fieldData); ?>
             </div>
         </td>
     <?php endforeach; ?>
-    <td class="col-delete"><input type="hidden" data-field="delete" name="<?= /** @noEscape */ $htmlName; ?>[<%- data.index %>][delete]" class="delete" value="" />
-        <button type="button" class="action-delete scalable icon-btn" onclick="return <?= /** @noEscape */ $htmlId; ?>RowsControl.deleteItem(event);">
-            <span><?= $escaper->escapeHtml(__("Delete")) ?></span>
+    <td class="col-delete">
+        <button type="button" class="action-delete scalable icon-btn">
+            <span><?= $escaper->escapeHtml(__('Delete')) ?></span>
         </button>
         <?php if ($editModalActive): ?>
-        <i class="icon-admin-pagebuilder-systems" style="font-size:2rem; cursor:pointer; margin-left: 20px;" onclick="return <?= /** @noEscape */ $htmlId; ?>RowsControl.editItem(event);"></i>
+        <i class="icon-admin-pagebuilder-systems mageos-rows-edit" role="button" tabindex="0"
+           title="<?= $escaper->escapeHtmlAttr(__('Edit Row')) ?>"></i>
         <?php endif; ?>
     </td>
 </tr>

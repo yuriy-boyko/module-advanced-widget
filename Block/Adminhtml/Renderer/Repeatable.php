@@ -3,27 +3,28 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\Block\Adminhtml\Renderer;
 
+use MageOS\AdvancedWidget\Model\FieldValue;
 use MageOS\AdvancedWidget\Model\WidgetFieldRequest;
-use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
+use Magento\Backend\Block\Widget\Button;
 use Magento\Catalog\Helper\Image as ImageHelper;
-use Magento\Framework\App\Request\Http;
+use Magento\Catalog\Model\Product;
+use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
 use Magento\Framework\Data\Form\Element\AbstractElement;
 use Magento\Framework\Data\Form\Element\Renderer\RendererInterface as FormElementRenderer;
-use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
-use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Framework\Exception\LocalizedException;
-use Magento\Framework\Serialize\Serializer\Json as JsonSerializer;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Asset\Repository as AssetRepository;
 use Magento\Store\Model\Store;
-use MageOS\AdvancedWidget\Model\FieldValue;
-use Magento\Framework\App\ObjectManager;
 
+/**
+ * The rows table of a repeatable widget parameter (see Block\WidgetField\Rows): renderer.phtml, with the row templates
+ * and the config of js/rows.js.
+ */
 class Repeatable extends Template implements FormElementRenderer
 {
-
     /**
      * Tags a row field description can use.
      */
@@ -40,39 +41,34 @@ class Repeatable extends Template implements FormElementRenderer
     protected string $_repeaterTemplate = 'MageOS_AdvancedWidget::widget/field/rows/renderer/repeater-template.phtml';
 
     /**
-     * @var FieldValue
-     */
-    protected FieldValue $fieldValue;
-
-    /**
      * @var string
      */
     protected string $_repeaterEditModalTemplate = 'MageOS_AdvancedWidget::widget/field/rows/renderer/repeater-edit-modal-template.phtml';
 
     /**
+     * @var AbstractElement
+     */
+    protected AbstractElement $element;
+
+    /**
      * @param Context $context
-     * @param Http $request
-     * @param ProductRepositoryInterface $productRepository
      * @param CollectionFactory $productCollectionFactory
      * @param ImageHelper $imageHelper
-     * @param array $customFields
+     * @param AssetRepository $assetRepository
+     * @param FieldValue $fieldValue
+     * @param array $customFields the custom field types (etc/adminhtml/di.xml)
      * @param array $data
-     * @param FieldValue|null $fieldValue
      */
     public function __construct(
-        protected Context $context,
-        protected Http $request,
-        protected ProductRepositoryInterface $productRepository,
+        Context $context,
         protected CollectionFactory $productCollectionFactory,
         protected ImageHelper $imageHelper,
-        protected JsonSerializer $jsonSerializer,
         protected AssetRepository $assetRepository,
+        protected FieldValue $fieldValue,
         protected array $customFields = [],
-        array $data = [],
-        ?FieldValue $fieldValue = null
+        array $data = []
     ) {
         parent::__construct($context, $data);
-        $this->fieldValue = $fieldValue ?: ObjectManager::getInstance()->get(FieldValue::class);
     }
 
     /**
@@ -88,30 +84,28 @@ class Repeatable extends Template implements FormElementRenderer
     /**
      * @return array
      */
-    public function getCustomFields() {
+    public function getCustomFields(): array
+    {
         return $this->customFields;
     }
 
     /**
+     * "Add Row" (js/rows.js handles the click)
+     *
      * @return string
      * @throws LocalizedException
      */
     public function getAddButtonHtml(): string
     {
-        $button = $this->getLayout()->createBlock(
-            \Magento\Backend\Block\Widget\Button::class
-        )->setData(
-            [
-                'label' => __('Add Row'),
-                'onclick' => 'return window.' . $this->getElement()->getHtmlId() . 'RowsControl.addItem()',
-                'class' => 'add'
-            ]
-        );
-        $button->setName('add_row_item_button');
-        return $button->toHtml();
+        return $this->getLayout()->createBlock(Button::class)
+            ->setData(['label' => __('Add Row'), 'class' => 'add'])
+            ->setName('add_row_item_button')
+            ->toHtml();
     }
 
     /**
+     * The media gallery for an image field of a row (`__target_element_id__`: the id of the field's input)
+     *
      * @return string
      */
     public function getUploadButtonOnClickActionUrl(): string
@@ -122,6 +116,7 @@ class Repeatable extends Template implements FormElementRenderer
                 'target_element_id' => '__target_element_id__',
                 'type' => 'file',
                 WidgetFieldRequest::PARAM => WidgetFieldRequest::VALUE,
+                '_query' => WidgetFieldRequest::MEDIA_BROWSER_QUERY,
             ]
         );
     }
@@ -145,12 +140,14 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * @return mixed|string
+     * The name of the widget parameter: "rows" for an element named "parameters[rows]"
+     *
+     * @return string
      */
-    public function getParameterName()
+    public function getParameterName(): string
     {
         $parameterName = (string)$this->element->getName();
-        if (preg_match('/\[(.*?)\]/', $parameterName, $matches) && isset($matches[1])) {
+        if (preg_match('/\[(.*?)\]/', $parameterName, $matches)) {
             $parameterName = $matches[1];
         }
 
@@ -158,40 +155,66 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * @return array|mixed
-     * @throws NoSuchEntityException
+     * The stored rows, for the form: values decoded, product fields with the name, SKU and image of their product
+     *
+     * @return array
      */
-    public function getValues()
+    public function getValues(): array
     {
-        if (is_array($this->getElement()->getValue())) {
-            $rows = $this->getElement()->getValue();
-            foreach ($rows as $index => $row) {
-                if (!is_array($row)) {
+        $rows = $this->getElement()->getValue();
+        if (!is_array($rows)) {
+            return [];
+        }
+        $rows = array_filter($rows, 'is_array');
+        $products = $this->loadProducts($rows);
+        foreach ($rows as $index => $row) {
+            foreach ($row as $key => $value) {
+                if (!$this->isProductField((string)$key) || $value === '' || $value === null) {
                     continue;
                 }
-                foreach ($row as $key => $value) {
-                    if (!$this->isProductField((string)$key) || $value === '' || $value === null) {
-                        continue;
-                    }
-                    try {
-                        $product = $this->productRepository->getById((int)$value);
-                        $rows[$index][$key . "_sku"] = $product->getSku();
-                        $rows[$index][$key . "_name"] = $product->getName();
-                        $rows[$index][$key . "_image"] = $this->imageHelper->init($product, 'product_listing_thumbnail')->getUrl();
-                    } catch (\Exception $e) {
-                        // keep the row (and the stored id): only the product is gone
-                        $rows[$index][$key . "_sku"] = '';
-                        $rows[$index][$key . "_name"] = (string)__('Product ID %1 not found', (string)$value);
-                        $rows[$index][$key . "_image"] = '';
-                    }
+                $product = $products[(int)$value] ?? null;
+                // a deleted product keeps the row (and the stored id)
+                $rows[$index][$key . '_sku'] = $product ? (string)$product->getSku() : '';
+                $rows[$index][$key . '_name'] = $product
+                    ? (string)$product->getName()
+                    : (string)__('Product ID %1 not found', (string)$value);
+                $rows[$index][$key . '_image'] = $product
+                    ? (string)$this->imageHelper->init($product, 'product_listing_thumbnail')->getUrl()
+                    : '';
+            }
+        }
+
+        return $this->decodeRowValues($rows);
+    }
+
+    /**
+     * The products of all product fields of the rows, in one query
+     *
+     * @param array $rows
+     * @return array<int, Product> by id
+     */
+    private function loadProducts(array $rows): array
+    {
+        $ids = [];
+        foreach ($rows as $row) {
+            foreach ($row as $key => $value) {
+                if ($this->isProductField((string)$key) && is_scalar($value) && (int)$value > 0) {
+                    $ids[(int)$value] = (int)$value;
                 }
             }
-            $values = json_encode($rows);
-            return $this->decodeRowValues(json_decode($values, true) ?: []);
-        } else {
-            $values = str_replace("'", '"', (string)$this->getElement()->getValue());
-            return $this->decodeRowValues(json_decode(str_replace("&#039;", '"', $values), true) ?: []);
         }
+        if ($ids === []) {
+            return [];
+        }
+        $products = [];
+        $collection = $this->productCollectionFactory->create()
+            ->addIdFilter(array_values($ids))
+            ->addAttributeToSelect(['name', 'sku', 'thumbnail']);
+        foreach ($collection->getItems() as $product) {
+            $products[(int)$product->getId()] = $product;
+        }
+
+        return $products;
     }
 
     /**
@@ -223,9 +246,6 @@ class Repeatable extends Template implements FormElementRenderer
     protected function decodeRowValues(array $rows): array
     {
         foreach ($rows as $index => $row) {
-            if (!is_array($row)) {
-                continue;
-            }
             foreach ($row as $key => $value) {
                 if (is_string($value)) {
                     $rows[$index][$key] = $this->fieldValue->decode($value);
@@ -236,8 +256,9 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * The description of a row field, escaped except for simple formatting tags and links. Any other tag shows as text
-     * when the description has no allowed tag, and is removed (its text kept) when it has.
+     * The description of a row field, translated (like the labels) and escaped except for simple formatting tags and
+     * links. Any other tag shows as text when the description has no allowed tag, and is removed (its text kept) when it
+     * has.
      *
      * @param mixed $description
      * @return string
@@ -245,6 +266,10 @@ class Repeatable extends Template implements FormElementRenderer
     public function escapeDescription($description): string
     {
         $description = (string)$description;
+        if ($description !== '') {
+            // phpcs:ignore Magento2.Translation.ConstantUsage -- the description is declared by the widget's row class
+            $description = (string)__($description);
+        }
         $tags = implode('|', self::DESCRIPTION_TAGS);
         if (preg_match('#<(?:' . $tags . ')(?:\s[^>]*)?/?>#i', $description)) {
             $html = (string)$this->_escaper->escapeHtml($description, self::DESCRIPTION_TAGS);
@@ -258,12 +283,14 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * @param $fieldName
-     * @param $type
-     * @param $parameterName
-     * @param $htmlId
-     * @param $htmlName
-     * @param $data
+     * The input of a custom field type (row template or "Edit Row" modal)
+     *
+     * @param string $fieldName
+     * @param string $type
+     * @param string $parameterName
+     * @param string $htmlId
+     * @param string $htmlName
+     * @param array $data the field's definition
      * @param bool $isModal
      * @return string
      * @throws LocalizedException
@@ -272,70 +299,55 @@ class Repeatable extends Template implements FormElementRenderer
     {
         foreach ($this->customFields as $fieldData) {
             if ($fieldData['type'] === $type) {
-                return $this->getLayout()->createBlock(
-                    Template::class
-                )->setTemplate(
-                    $fieldData['template']
-                )->setData(
-                    'fieldName', $fieldName
-                )->setData(
-                    'parameterName', $parameterName
-                )->setData(
-                    'htmlId', $htmlId
-                )->setData(
-                    'fieldData', $data
-                )->setData(
-                    'htmlName', $htmlName
-                )->setData(
-                    'isModal', $isModal
-                )->toHtml();
+                return $this->getLayout()->createBlock(Template::class)
+                    ->setTemplate($fieldData['template'])
+                    ->setData([
+                        'fieldName' => $fieldName,
+                        'parameterName' => $parameterName,
+                        'htmlId' => $htmlId,
+                        'fieldData' => $data,
+                        'htmlName' => $htmlName,
+                        'isModal' => $isModal,
+                    ])
+                    ->toHtml();
             }
         }
         return '';
     }
 
     /**
-     * @return mixed
+     * The template of a table row (mage/template)
+     *
+     * @return string
      * @throws LocalizedException
      */
-    public function getRepeaterTemplate($element, $fields, $parameterName)
+    public function getRepeaterTemplate($element, $fields, $parameterName): string
     {
-        $repeaterTemplate = $this->getLayout()->createBlock(
-            $this::class
-        )->setTemplate(
-            $this->_repeaterTemplate
-        )->setData(
-            'element', $element
-        )
-        ->setData(
-            'fields', $fields
-        )
-        ->setData(
-            'parameterName', $parameterName
-        );
-        return str_replace(["\r\n", "\n", "\r"], '', $repeaterTemplate->toHtml());
+        return $this->renderRowTemplate($this->_repeaterTemplate, $element, $fields, $parameterName);
     }
 
     /**
-     * @return mixed
+     * The template of the "Edit Row" modal (mage/template)
+     *
+     * @return string
      * @throws LocalizedException
      */
-    public function getRepeaterEditModalTemplate($element, $fields, $parameterName)
+    public function getRepeaterEditModalTemplate($element, $fields, $parameterName): string
     {
-        $repeaterEditModalTemplate = $this->getLayout()->createBlock(
-            $this::class
-        )->setTemplate(
-            $this->_repeaterEditModalTemplate
-        )->setData(
-            'element', $element
-        )
-        ->setData(
-            'fields', $fields
-        )
-        ->setData(
-            'parameterName', $parameterName
-        );
-        return str_replace(["\r\n", "\n", "\r"], '', $repeaterEditModalTemplate->toHtml());
+        return $this->renderRowTemplate($this->_repeaterEditModalTemplate, $element, $fields, $parameterName);
+    }
+
+    /**
+     * @throws LocalizedException
+     */
+    private function renderRowTemplate(string $template, $element, $fields, $parameterName): string
+    {
+        $html = $this->getLayout()->createBlock(static::class)
+            ->setTemplate($template)
+            ->setData(['element' => $element, 'fields' => $fields, 'parameterName' => $parameterName])
+            ->toHtml();
+
+        return str_replace(["\r\n", "\n", "\r"], '', $html);
     }
 
     /**
@@ -351,29 +363,74 @@ class Repeatable extends Template implements FormElementRenderer
         )->getMainFormHtml($id);
     }
 
-    public function getWysiwygConfig(): bool|string
+    /**
+     * Config of the TinyMCE editors of wysiwyg row fields
+     *
+     * @return array
+     */
+    public function getWysiwygConfig(): array
     {
-        $config =  [
+        return [
             'turn_on' => false,
             'turn_on_modal' => false,
-            'height' => "300px",
+            'height' => '300px',
             'plugins' => [],
             'tinymce' => [
                 'toolbar' => 'undo redo | styleselect | fontsizeselect | lineheight | forecolor backcolor | bold italic underline | alignleft aligncenter alignright | numlist bullist',
-                'plugins' => implode(
-                    ' ',
-                    [
-                        'advlist',
-                        'lists',
-                    ]
-                ),
+                'plugins' => 'advlist lists',
                 'content_css' => [
                     $this->assetRepository->getUrl('mage/adminhtml/wysiwyg/tiny_mce/themes/ui.css'),
-                    $this->assetRepository->getUrl('Magento_PageBuilder::css/source/form/element/tinymce.css')
-                ]
+                    $this->assetRepository->getUrl('Magento_PageBuilder::css/source/form/element/tinymce.css'),
+                ],
             ],
         ];
+    }
 
-        return $this->jsonSerializer->serialize($config);
+    /**
+     * The config of js/rows.js
+     *
+     * @param string $uniqId id of this rendering (product grid, "Edit Row" modal)
+     * @return array
+     * @throws LocalizedException
+     * @throws NoSuchEntityException
+     */
+    public function getRowsConfig(string $uniqId): array
+    {
+        $element = $this->getElement();
+        $rows = $this->getRows() ?: [];
+        $parameterName = $this->getParameterName();
+        $emptyRow = [];
+        $components = [];
+        foreach ($rows as $fieldName => $rowData) {
+            $emptyRow[(string)$fieldName] = '';
+        }
+        foreach ($this->customFields as $name => $customField) {
+            $fields = [];
+            foreach ($rows as $fieldName => $rowData) {
+                if (($rowData['type'] ?? null) !== $customField['type']) {
+                    continue;
+                }
+                $fields[] = (string)$fieldName;
+                foreach ((array)($customField['dataTmpl'] ?? []) as $suffix) {
+                    $emptyRow[$fieldName . $suffix] = '';
+                }
+            }
+            $components[] = ['name' => (string)$name, 'component' => $customField['component'], 'fields' => $fields];
+        }
+
+        return [
+            'htmlId' => $element->getHtmlId(),
+            'uniqId' => $uniqId,
+            'parameterName' => $parameterName,
+            'editorId' => 'mageos_row_editor_' . $uniqId,
+            'rowTemplate' => $this->getRepeaterTemplate($element, $rows, $parameterName),
+            'editTemplate' => $this->getRepeaterEditModalTemplate($element, $rows, $parameterName),
+            'emptyRow' => $emptyRow,
+            'components' => $components,
+            'rows' => array_values($this->getValues()),
+            'uploadImageUrl' => $this->getUploadButtonOnClickActionUrl(),
+            'mediaUrl' => $this->getMediaUrl(),
+            'wysiwygConfig' => $this->getWysiwygConfig(),
+        ];
     }
 }

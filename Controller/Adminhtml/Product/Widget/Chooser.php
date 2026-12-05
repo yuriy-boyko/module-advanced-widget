@@ -15,6 +15,16 @@ class Chooser extends \Magento\Backend\App\Action implements HttpPostActionInter
     public const ADMIN_RESOURCE = 'Magento_Widget::widget_instance';
 
     /**
+     * Content > Widgets, or the CMS Widget element of mage-os/module-page-builder-widget (when it is installed)
+     *
+     * @inheritdoc
+     */
+    protected function _isAllowed()
+    {
+        return parent::_isAllowed() || $this->_authorization->isAllowed('MageOS_PageBuilderWidget::widget');
+    }
+
+    /**
      * @param Context $context
      * @param RawFactory $resultRawFactory
      * @param LayoutFactory $layoutFactory

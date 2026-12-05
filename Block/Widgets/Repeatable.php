@@ -16,17 +16,6 @@ class Repeatable extends AbstractColumns implements BlockInterface
      */
     public function getRepeatableFields(): array
     {
-        $content = $this->getConditions();
-
-        if ($content && is_array($content)) {
-            return array_map(
-                function ($data) {
-                    return new DataObject($data);
-                },
-                $content
-            );
-        }
-
-        return $content;
+        return array_map(static fn (array $row): DataObject => new DataObject($row), $this->getConditions());
     }
 }

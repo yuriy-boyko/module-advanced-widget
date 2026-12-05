@@ -39,13 +39,4 @@ class Title extends Template implements FormElementRenderer
     {
         return $this->element;
     }
-
-    /**
-     * @return array|mixed
-     */
-    public function getValues(): mixed
-    {
-        $values = (string)$this->getElement()->getValue();
-        return json_decode(urldecode($values), true) ?: [];
-    }
 }

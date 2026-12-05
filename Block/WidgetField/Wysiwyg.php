@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\Block\WidgetField;
 
@@ -31,7 +32,7 @@ class Wysiwyg extends Template
         Context $context,
         Factory $factoryElement,
         Config $wysiwygConfig,
-        $data = []
+        array $data = []
     ) {
         $this->factoryElement = $factoryElement;
         $this->wysiwygConfig = $wysiwygConfig;
@@ -57,10 +58,9 @@ class Wysiwyg extends Template
             $editor->addClass('required-entry');
         }
 
-        $element->setData(
-            'after_element_html',
-            $this->_getAfterElementHtml() . $editor->getElementHtml()
-        );
+        // the parameter's own field (a label) would show the value as text next to the editor
+        $element->setValue(null);
+        $element->setData('after_element_html', $editor->getElementHtml());
 
         return $element;
     }
@@ -86,21 +86,5 @@ class Wysiwyg extends Template
         }
 
         return $config;
-    }
-
-    /**
-     * @return string
-     */
-    protected function _getAfterElementHtml(): string
-    {
-        $html = <<<HTML
-            <style>
-                .admin__field-control.control .control-value {
-                    display: none !important;
-                }
-            </style>
-        HTML;
-
-        return $html;
     }
 }

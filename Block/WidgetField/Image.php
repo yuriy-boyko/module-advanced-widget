@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\Block\WidgetField;
 
@@ -11,13 +12,11 @@ use Magento\Framework\Data\Form\Element\Factory;
 use Magento\Framework\Data\Form\Element\Text;
 use Magento\Framework\Exception\LocalizedException;
 
+/**
+ * Image widget parameter: a text input with a button opening the media gallery
+ */
 class Image extends Template
 {
-    /**
-     * @var Factory
-     */
-    protected Factory $elementFactory;
-
     /**
      * @param Context $context
      * @param Factory $elementFactory
@@ -25,16 +24,13 @@ class Image extends Template
      */
     public function __construct(
         Context $context,
-        Factory $elementFactory,
+        protected Factory $elementFactory,
         array $data = []
     ) {
-        $this->elementFactory = $elementFactory;
         parent::__construct($context, $data);
     }
 
     /**
-     * Prepare chooser element HTML
-     *
      * @param AbstractElement $element Form Element
      * @return AbstractElement
      * @throws LocalizedException
@@ -48,31 +44,33 @@ class Image extends Template
                 'target_element_id' => $element->getId(),
                 'type' => 'image',
                 WidgetFieldRequest::PARAM => WidgetFieldRequest::VALUE,
+                '_query' => WidgetFieldRequest::MEDIA_BROWSER_QUERY,
             ]
         );
-        $sourceUrl .= '?isAjax=true&current_tree_path=d3lzaXd5Zw--';
 
         /** @var Button $chooser */
         $chooser = $this->getLayout()->createBlock(Button::class)
             ->setType('button')
             ->setClass('btn-chooser')
-            ->setLabel($config['button']['open'] ?? 'Choose Image...')
-            ->setOnClick('MediabrowserUtility.openDialog(\'' . $sourceUrl . '\', 0, 0, "MediaBrowser", {})')
+            ->setLabel($config['button']['open'] ?? __('Choose Image...'))
+            ->setOnClick('MediabrowserUtility.openDialog(' . json_encode($sourceUrl, JSON_HEX_APOS | JSON_HEX_QUOT)
+                . ', 0, 0, "MediaBrowser", {})')
             ->setDisabled($element->getReadonly());
 
         /** @var Text $input */
-        $input = $this->elementFactory->create("text", ['data' => $element->getData()]);
+        $input = $this->elementFactory->create('text', ['data' => $element->getData()]);
         $input->setId($element->getId());
         $input->setForm($element->getForm());
-        $input->setClass("widget-option input-text admin__control-text");
+        $input->setClass('widget-option input-text admin__control-text');
         if ($element->getRequired()) {
             $input->addClass('required-entry');
         }
+        // the parameter's own field (a label) would show the value as text next to the input
+        $element->setValue(null);
 
         $element->setData('after_element_html', $input->getElementHtml() . $chooser->toHtml()
             . "<script>require(['mage/adminhtml/browser']);</script>");
 
         return $element;
     }
-
 }

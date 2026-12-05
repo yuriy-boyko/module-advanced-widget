@@ -37,23 +37,9 @@ class TextArea extends \Magento\Backend\Block\Template
             $input->addClass('required-entry');
         }
 
-        $element->setData('after_element_html', $this->_getAfterElementHtml() . $input->getElementHtml());
+        // the parameter's own field (a label) would show the value as text next to the textarea
+        $element->setValue(null);
+        $element->setData('after_element_html', $input->getElementHtml());
         return $element;
-    }
-
-    /**
-     * @return string
-     */
-    protected function _getAfterElementHtml(): string
-    {
-        $html = <<<HTML
-            <style>
-                .admin__field-control.control .control-value {
-                    display: none !important;
-                }
-            </style>
-        HTML;
-
-        return $html;
     }
 }

@@ -14,6 +14,12 @@ class WidgetFieldRequest
     public const VALUE = '1';
 
     /**
+     * Query of the media gallery URL of a widget field: opened as an AJAX dialog, in the "wysiwyg" folder (base64 as
+     * Magento encodes folder paths)
+     */
+    public const MEDIA_BROWSER_QUERY = ['isAjax' => 'true', 'current_tree_path' => 'd3lzaXd5Zw--'];
+
+    /**
      * @param RequestInterface $request
      * @return bool
      */

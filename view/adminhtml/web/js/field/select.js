@@ -1,46 +1,37 @@
-define(['jquery'], function($) {
-    return function(htmlId, id, renderer, parameterName, data, index, isModal = false, modal = null) {
-        let self = renderer;
+/**
+ * Select fields of a rows table (see js/rows.js): selects the stored option, in the table and in the "Edit Row" modal.
+ */
+define(['jquery'], function ($) {
+    'use strict';
 
-        self._updateSelect = function (event) {
-            let select = $(event.target);
-            let name = $(select).attr("name");
-            $('[name="' + name + '"]').val(select.val());
-        };
+    // the rows control of each rows table, for the window listener (registered once per table)
+    var controls = {};
 
-        $(window).on('mageos_row_modal_edit_'  + htmlId, function(event, data) {
-            $(data.modal).find('[data-type="select"]').each(function() {
-                let name = $(this).attr("name");
-                if (typeof data[name] !== "undefined" && data[name] !== "") {
-                    $(this).val(data[name]);
-                }
-            });
-        });
-
-        self.selectFields.forEach(function (name) {
-            if (typeof data[name] === "undefined") {
-                data[name] = "";
+    /**
+     * @param {String} prefix id prefix of the selects: "select_" (table) or "edit_select_" (modal)
+     * @param {String} htmlId
+     * @param {Object} data the row's values
+     * @param {String|Number} index
+     */
+    function selectValues(prefix, htmlId, data, index) {
+        (controls[htmlId].selectFields || []).forEach(function (name) {
+            if (data[name] !== undefined && data[name] !== '') {
+                $('#' + prefix + htmlId + '_' + name + '_' + index).val(data[name]);
             }
-        });
-
-        self.selectFields.forEach(function (name) {
-            let selector = "#select_" + htmlId + "_" + name + "_" + data.index;
-            if (isModal) {
-                selector = "#edit_select_" + htmlId + "_" + name + "_" + data.index;
-            }
-            let select = $(modal).find(selector);
-            if (!select) {
-                return false;
-            }
-
-            let value = (typeof data[name] != 'undefined') ? data[name] : false;
-            select.children().each(function () {
-                if (value == $(this).val()) {
-                    $(this).attr('selected', 'selected');
-                }
-            });
-
-            select.on('change', self._updateSelect.bind(self));
         });
     }
+
+    return function (htmlId, id, control, parameterName, data, index, isModal) {
+        controls[htmlId] = control;
+        if (!controls[htmlId + ':bound']) {
+            controls[htmlId + ':bound'] = true;
+            // the modal's form is rendered (before it opens, so a value chosen meanwhile is not overwritten)
+            $(window).on('mageos_row_modal_edit_' + htmlId, function (event, edit) {
+                selectValues('edit_select_', htmlId, edit.data, edit.index);
+            });
+        }
+        if (!isModal) {
+            selectValues('select_', htmlId, data, index);
+        }
+    };
 });

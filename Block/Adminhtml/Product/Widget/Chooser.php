@@ -9,6 +9,7 @@ use Magento\Backend\Helper\Data;
 use Magento\Catalog\Model\CategoryFactory;
 use Magento\Catalog\Model\ResourceModel\Category;
 use Magento\Catalog\Model\ResourceModel\Product;
+use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
 use Magento\Framework\Data\Form\Element\AbstractElement;
 use Magento\Framework\Exception\LocalizedException;
@@ -126,6 +127,21 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
     }
 
     /**
+     * The grid's products with their thumbnail, for the image column (no product loaded per row)
+     *
+     * @param mixed $collection
+     * @return $this
+     */
+    public function setCollection($collection)
+    {
+        if ($collection instanceof ProductCollection) {
+            $collection->addAttributeToSelect(['thumbnail', 'small_image']);
+        }
+
+        return parent::setCollection($collection);
+    }
+
+    /**
      * @return Extended
      * @throws \Exception
      */
@@ -158,16 +174,12 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
             $chooserJsObjectID = $this->getData('mageos_product_rows_id');
             return '
                 function (grid, event) {
-                    var trElement = Event.findElement(event, "tr");
-                    var image = trElement.down("td").down("img").src;
-                    var productId = trElement.down("td").next().innerHTML;
-                    var ProductSku = trElement.down("td").next().next().innerHTML;
-                    var productName = trElement.down("td").next().next().next().innerHTML;
-                    var name = productName.replace(/^\s+|\s+$/g,"");
-                    var sku = ProductSku.replace(/^\s+|\s+$/g,"");
-                    var id = productId.replace(/^\s+|\s+$/g,"");
-                    var selectionEvent = new CustomEvent("mageos_product_rows_selection' . $chooserJsObjectID . '", {detail: {id: id, name: name, sku: sku, image: image}});
-                    window.dispatchEvent(selectionEvent);
+                    var cells = Event.findElement(event, "tr").select("td");
+                    var image = cells[0].down("img");
+                    var text = function (cell) { return cell.textContent.replace(/^\s+|\s+$/g, ""); };
+                    window.dispatchEvent(new CustomEvent("mageos_product_rows_selection' . $chooserJsObjectID . '", {
+                        detail: {id: text(cells[1]), sku: text(cells[2]), name: text(cells[3]), image: image ? image.src : ""}
+                    }));
                 }
             ';
         }

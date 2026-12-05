@@ -5,11 +5,11 @@ namespace MageOS\AdvancedWidget\Test\Unit\Block\Adminhtml\Renderer;
 
 use MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Repeatable;
 use MageOS\AdvancedWidget\Model\FieldValue;
-use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Helper\Image as ImageHelper;
 use Magento\Catalog\Model\Product;
+use Magento\Catalog\Model\ResourceModel\Product\Collection;
+use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
 use Magento\Framework\Escaper;
-use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\TestFramework\Unit\Helper\ObjectManager;
 use PHPUnit\Framework\TestCase;
 
@@ -22,17 +22,16 @@ class RepeatableTest extends TestCase
     private function renderer(array $rows, array $definitions = []): Repeatable
     {
         $product = $this->createStub(Product::class);
+        $product->method('getId')->willReturn(1);
         $product->method('getSku')->willReturn('24-MB04');
         $product->method('getName')->willReturn('Strive Shoulder Pack');
-        $repository = $this->createStub(ProductRepositoryInterface::class);
-        $repository->method('getById')->willReturnCallback(
-            static function (int $id) use ($product) {
-                if ($id === 1) {
-                    return $product;
-                }
-                throw new NoSuchEntityException(__('No such product'));
-            }
-        );
+        // only product 1 exists; the renderer asks for every product in one query
+        $collection = $this->createMock(Collection::class);
+        $collection->method('addIdFilter')->willReturnSelf();
+        $collection->method('addAttributeToSelect')->willReturnSelf();
+        $collection->method('getItems')->willReturn([1 => $product]);
+        $collectionFactory = $this->createMock(CollectionFactory::class);
+        $collectionFactory->expects($this->atMost(1))->method('create')->willReturn($collection);
         $imageHelper = $this->createStub(ImageHelper::class);
         $imageHelper->method('init')->willReturnSelf();
         $imageHelper->method('getUrl')->willReturn('https://shop.test/thumb.jpg');
@@ -44,7 +43,7 @@ class RepeatableTest extends TestCase
             [\Magento\Directory\Helper\Data::class, $this->createStub(\Magento\Directory\Helper\Data::class)],
         ]);
         $renderer = $objectManager->getObject(Repeatable::class, [
-            'productRepository' => $repository,
+            'productCollectionFactory' => $collectionFactory,
             'imageHelper' => $imageHelper,
             'fieldValue' => new FieldValue(new Escaper()),
         ]);
@@ -116,6 +115,11 @@ class RepeatableTest extends TestCase
         $this->assertSame('Product ID 999 not found', $values[0]['product_name']);
     }
 
+    public function testNoValueGivesNoRows(): void
+    {
+        $this->assertSame([], $this->renderer([])->getValues());
+    }
+
     public function testRowValuesAreDecodedForTheForm(): void
     {
         $values = $this->renderer([['title' => 'Tom &amp;amp; Jerry &lt;b&gt;']])->getValues();
@@ -127,6 +131,21 @@ class RepeatableTest extends TestCase
     public function testDescriptionKeepsOnlySimpleFormatting(string $description, string $expected): void
     {
         $this->assertSame($expected, $this->renderer([])->escapeDescription($description));
+    }
+
+    public function testDescriptionIsTranslated(): void
+    {
+        $renderer = $this->createMock(\Magento\Framework\Phrase\RendererInterface::class);
+        $renderer->method('render')->willReturnCallback(
+            static fn (array $source): string => $source[0] === 'Optional <em>short</em> text' ? 'Testo <em>breve</em>' : $source[0]
+        );
+        $previous = \Magento\Framework\Phrase::getRenderer();
+        \Magento\Framework\Phrase::setRenderer($renderer);
+        try {
+            $this->assertSame('Testo <em>breve</em>', $this->renderer([])->escapeDescription('Optional <em>short</em> text'));
+        } finally {
+            \Magento\Framework\Phrase::setRenderer($previous);
+        }
     }
 
     /**

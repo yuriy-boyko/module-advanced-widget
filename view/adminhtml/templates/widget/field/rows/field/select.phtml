@@ -14,26 +14,29 @@ $htmlName = $block->getData('htmlName');
 $fieldData = $block->getData('fieldData');
 $isModal = $block->getData('isModal');
 $isRequired = isset($fieldData['required']) && $fieldData['required'];
+/** A value as a JavaScript string inside the mage/template code below (no quote, tag or "%>" can end it) */
+$jsString = static fn ($value): string => str_replace('%', '\u0025', (string)json_encode(
+    (string)$value,
+    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+));
 ?>
 <select data-field="<?= /** @noEscape */ $fieldName; ?>"
         <?php if ($isModal): ?>
         id="<?= /** @noEscape */ "edit_select_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
-        data-name="parameters[<?= $parameterName; ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
+        data-name="parameters[<?= $escaper->escapeHtmlAttr($parameterName) ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
         <?php else: ?>
         id="<?= /** @noEscape */ "select_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
         <?php endif; ?>
         data-type="<?= /** @noEscape */ $fieldData['type'] ?>"
-        value="<%- data.<?= $fieldName; ?> %>"
         name="<?= /** @noEscape */ $htmlName; ?>[<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
         <?php if ($isRequired): ?>
         aria-invalid="false"
         <?php endif; ?>
         class="widget-option select admin__control-select <?php if ($isRequired): ?>required-entry _required valid<?php endif; ?>">
     <?php foreach ($fieldData['options'] as $value => $label): ?>
-        <option value="<?= /** @noEscape */ $value; ?>"
-        <% if(data.<?= $fieldName ?> == String('<?= $escaper->escapeJs($value); ?>')){ %> selected="selected" <% } %>
-        >
-            <?= /** @noEscape */ $label; ?>
+        <option value="<?= $escaper->escapeHtmlAttr((string)$value) ?>"
+            <% if (String(data.<?= /** @noEscape */ $fieldName ?>) === <?= /* @noEscape */ $jsString($value) ?>) { %>selected="selected"<% } %>>
+            <?= $escaper->escapeHtml(__($label)) ?>
         </option>
     <?php endforeach; ?>
 </select>

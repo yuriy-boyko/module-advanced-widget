@@ -1,125 +1,111 @@
-define(['jquery'], function($) {
-    return function (htmlId, id, renderer, parameterName,  data, index, isModal = false, modal = null) {
-        let self = renderer;
-        let _uploadImageUrl = self.uploadImageUrl;
+/**
+ * Image fields of a rows table (see js/rows.js): an "Upload" button opening the media gallery, and a preview of the
+ * chosen image, in the table and in the "Edit Row" modal.
+ */
+define(['jquery'], function ($) {
+    'use strict';
 
-        self._updateImage = function (event) {
-            let input = $(event.target),
-                newImagePath = input.val(),
-                newImageUrl = newImagePath;
+    // the rows control of each rows table, for the window listener (registered once per table)
+    var controls = {};
 
-            if (newImagePath.indexOf(this.mediaUrl) === -1) {
-                let value = newImagePath,
-                    directive_re = /___directive/;
+    /**
+     * The path to store and the URL to show for a value the media gallery wrote into the input
+     *
+     * @param {String} value
+     * @param {String} mediaUrl
+     * @returns {{path: String, url: String}}
+     */
+    function readImage(value, mediaUrl) {
+        var path = value,
+            directive,
+            match;
 
-                if (directive_re.test(value)) {
-                    let split_value = value.split("/___directive/");
-                    split_value = split_value[1].split("/key/");
-                    split_value = split_value[0].split(",");
-                    split_value = split_value[0].replace("/", "");
-
-                    let media_url_insert = atob(split_value),
-                        attributes = media_url_insert
-                            .replace("{{", "")
-                            .replace("}}", "")
-                            .split(" ")
-                    ;
-                    for (let i = 0; i < attributes.length; i++) {
-                        let split_attribute = attributes[i]
-                            .replace("\"", "")
-                            .replace(new RegExp("\\\"" + '$'), '')
-                            .split("=")
-                        ;
-                        if (split_attribute[0] === 'url') {
-                            newImagePath = split_attribute[1];
-                            break;
-                        }
-                    }
-                }
+        if (path.indexOf(mediaUrl) === -1 && /\/___directive\//.test(path)) {
+            // a {{media url="..."}} directive in the URL of the image controller, base64 as Magento url-encodes it
+            // (Magento\Framework\Url\Encoder: "-", "_" and "~" for "+", "/" and "="; "," in older versions)
+            directive = path.split('/___directive/')[1].split('/')[0];
+            try {
+                match = /url="?([^"\s}]+)"?/.exec(window.atob(
+                    directive.replace(/-/g, '+').replace(/_/g, '/').replace(/[~,]/g, '=')
+                ));
+            } catch (e) {
+                match = null;
             }
-            if (newImagePath.indexOf(this.mediaUrl) === -1 && newImagePath.indexOf('/media/') === -1) {
-                newImageUrl = self.mediaUrl + newImagePath;
+            if (match) {
+                path = match[1];
             }
+        }
 
-            if (newImagePath.length) {
-                let previewDiv = input.nextAll('.file-uploader-preview');
-                previewDiv.find('a').first().attr('href', newImageUrl);
-                previewDiv.find('img').first().attr('src', newImageUrl);
-                input.val(newImagePath);
-                previewDiv.show();
-            }
+        return {
+            path: path,
+            url: path.indexOf(mediaUrl) === -1 && path.indexOf('/media/') === -1 ? mediaUrl + path : path
         };
+    }
 
-        self._deleteImage = function (event) {
-            let button = $(event.target),
-                previewDiv = button.parents('.file-uploader-preview'),
-                input = previewDiv.prev();
-            previewDiv.find('a').first().attr('href', '');
-            previewDiv.find('img').first().attr('src', '');
-            previewDiv.prev().val('');
-            previewDiv.hide();
-        };
+    /**
+     * @param {jQuery} $input
+     * @param {String} url
+     */
+    function showPreview($input, url) {
+        var $preview = $input.nextAll('.file-uploader-preview');
 
-        $(window).on('mageos_row_modal_update_customfields_' + htmlId, function(event, data) {
+        $preview.find('a').first().attr('href', url);
+        $preview.find('img').first().attr('src', url);
+        $preview.toggle(url !== '');
+    }
 
-            let parameterName = data.detail.parameterName;
-            let eventIndex = data.detail.index;
-            if (!_.isUndefined(parameterName) && String(eventIndex) === String(index)) {
-                for (const [key, value] of Object.entries(data.detail)) {
-                    if (self.imageFields.includes(key)) {
-                        let selector = '[name="parameters[' + parameterName + '][' + index + '][' + key + ']"]';
-                        let imageInput = $(selector);
-                        if (imageInput.length) {
-                            $(selector).val(value);
-                            let previewDiv = $(selector).nextAll('.file-uploader-preview');
-                            previewDiv.find('a').first().attr('href', value);
-                            previewDiv.find('img').first().attr('src', value);
-                            if (value !== "") {
-                                previewDiv.show();
-                            } else {
-                                previewDiv.hide();
-                            }
-                        }
-                    }
-                }
-            }
-        });
+    /**
+     * @param {jQuery} $input
+     * @param {Object} control
+     */
+    function bindInput($input, control) {
+        var $button = $input.prev();
 
-        $(window).on('mageos_row_modal_edit_'  + htmlId, function(event, data) {
-            $(data.modal).find('[data-type="image"]').each(function() {
-                let previewDiv = $(this).nextAll('.file-uploader-preview'),
-                    newImageUrl = $(this).val();
-                if (newImageUrl !== "") {
-                    previewDiv.find('a').first().attr('href', newImageUrl);
-                    previewDiv.find('img').first().attr('src', newImageUrl);
-                    previewDiv.show();
-                }
+        if (!$button.hasClass('click-handler')) {
+            $button.addClass('click-handler').on('click', function () {
+                window.MediabrowserUtility.openDialog(control.uploadImageUrl.replace('__target_element_id__', $input.attr('id')));
             });
-        });
+        }
+        $input.on('change', function () {
+            var image;
 
-        self.imageFields.forEach(function (name) {
-            let selector = "#image_" + htmlId + "_" + name + "_" + data.index,
-                replaceValue = 'image_' + htmlId + '_' + name + '_' + data.index;
-            if (isModal) {
-                selector = "#edit_image_" + htmlId + "_" + name + "_" + data.index;
-                replaceValue = 'edit_image_' + htmlId + '_' + name + '_' + data.index;
+            if ($input.val()) {
+                image = readImage($input.val(), control.mediaUrl);
+                $input.val(image.path);
+                showPreview($input, image.url);
             }
-            let input = $(selector),
-                button = input.prev();
-            let uploadImageUrl = "";
-            uploadImageUrl = _uploadImageUrl.replace('__target_element_id__', replaceValue);
-            if (!button) {
-                return false;
-            }
-            if (!button.hasClass("click-handler")) {
-                button.addClass("click-handler");
-                button.on('click', function () {
-                    MediabrowserUtility.openDialog(uploadImageUrl)
+        });
+        $input.nextAll('.file-uploader-preview').find('button.action-remove').first().on('click', function () {
+            $input.val('');
+            showPreview($input, '');
+        });
+        $input.trigger('change');
+    }
+
+    return function (htmlId, id, control, parameterName, data, index, isModal) {
+        controls[htmlId] = control;
+        if (!controls[htmlId + ':bound']) {
+            controls[htmlId + ':bound'] = true;
+            // the "Edit Row" modal was saved: show the row's new images
+            $(window).on('mageos_row_modal_update_customfields_' + htmlId, function (event, values) {
+                var detail = values.detail;
+
+                (controls[htmlId].imageFields || []).forEach(function (name) {
+                    var $input = $('[name="parameters[' + detail.parameterName + '][' + detail.index + '][' + name + ']"]');
+
+                    if (detail[name] !== undefined && $input.length) {
+                        $input.val(detail[name]);
+                        showPreview($input, detail[name] ? readImage(detail[name], controls[htmlId].mediaUrl).url : '');
+                    }
                 });
+            });
+        }
+        (control.imageFields || []).forEach(function (name) {
+            var $input = $('#' + (isModal ? 'edit_image_' : 'image_') + htmlId + '_' + name + '_' + index);
+
+            if ($input.length) {
+                bindInput($input, control);
             }
-            input.on('change', self._updateImage.bind(self));
-            input.nextAll('.file-uploader-preview').find('button.action-remove').first().click(self._deleteImage.bind(self));
-            input.trigger('change');
         });
     };
 });

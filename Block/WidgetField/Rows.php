@@ -27,7 +27,7 @@ class Rows extends Template
     protected RepeatableValueEncoder $encoder;
 
     /**
-     * @param Conditions $conditions
+     * @param Conditions $conditions not used any more; kept for row classes that call this constructor
      * @param Context $context
      * @param array $data
      * @param RepeatableValueEncoder|null $encoder
@@ -43,6 +43,8 @@ class Rows extends Template
     }
 
     /**
+     * Replaces the parameter's field with the rows table
+     *
      * @param AbstractElement $element
      * @return void
      * @throws LocalizedException

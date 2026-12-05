@@ -8,7 +8,6 @@ use MageOS\AdvancedWidget\Model\RepeatableValueEncoder;
 use MageOS\AdvancedWidget\Plugin\SaveRepeatableItems;
 use Magento\Framework\DataObject;
 use Magento\Framework\ObjectManager\ConfigInterface;
-use Magento\Widget\Helper\Conditions;
 use Magento\Widget\Model\Widget;
 use PHPUnit\Framework\TestCase;
 
@@ -23,7 +22,7 @@ class SaveRepeatableItemsTest extends TestCase
             static fn (string $type) => $type === 'VirtualRows' ? Rows::class : $type
         );
 
-        return new SaveRepeatableItems($this->createStub(Conditions::class), $encoder, $config);
+        return new SaveRepeatableItems($encoder, $config);
     }
 
     private function widget(?array $parameters): Widget
@@ -71,7 +70,6 @@ class SaveRepeatableItemsTest extends TestCase
             ->with([['title' => 'c'], ['title' => 'a']])
             ->willReturn('ENCODED');
         $plugin = new SaveRepeatableItems(
-            $this->createStub(Conditions::class),
             $encoder,
             $this->createStub(ConfigInterface::class)
         );

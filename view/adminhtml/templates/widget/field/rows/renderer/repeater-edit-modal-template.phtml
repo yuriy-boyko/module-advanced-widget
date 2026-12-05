@@ -13,7 +13,7 @@ $htmlName = $element->getName();
 $fields = $block->getData('fields');
 $parameterName = $block->getData('parameterName');
 ?>
-<form class="<?= /** @noEscape */ $htmlId; ?>">
+<form class="<?= $escaper->escapeHtmlAttr($htmlId) ?>">
     <div class="admin__fieldset">
         <?php foreach ($fields as $fieldName => $fieldData): ?>
         <?php
@@ -21,15 +21,15 @@ $parameterName = $block->getData('parameterName');
         ?>
         <div class="admin__field field <?= $isRequired ? ' required _required': ''; ?>">
             <label class="label admin__field-label">
-                <span><?= $escaper->escapeHtml($fieldData["label"]); ?></span>
+                <span><?= $escaper->escapeHtml(__($fieldData["label"])); ?></span>
             </label>
             <div class="admin__field-control control">
                 <?php if ($fieldData['type'] === 'text'): ?>
                 <input type="text"
                        data-type="<?= /** @noEscape */ $fieldData['type'] ?>"
                        name="<?= /** @noEscape */ $fieldName; ?>"
-                       data-name="parameters[<?= $parameterName; ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
-                       id="edit_<?= /** @noEscape */ "select_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
+                       data-name="parameters[<?= $escaper->escapeHtmlAttr($parameterName) ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
+                       id="<?= /** @noEscape */ "edit_text_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
                        value="<%- data.<?= /** @noEscape */ $fieldName; ?> %>"
                        <?php if ($isRequired): ?>
                        aria-invalid="false"
@@ -40,15 +40,15 @@ $parameterName = $block->getData('parameterName');
                 <?php if ($fieldData['type'] === 'textarea'): ?>
                 <textarea data-type="<?= /** @noEscape */ $fieldData['type'] ?>"
                           name="<?= /** @noEscape */ $fieldName; ?>"
-                          data-name="parameters[<?= $parameterName; ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
-                          id="edit_<?= /** @noEscape */ "select_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
+                          data-name="parameters[<?= $escaper->escapeHtmlAttr($parameterName) ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
+                          id="<?= /** @noEscape */ "edit_textarea_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
                           <?php if ($isRequired): ?>
                           aria-invalid="false"
                           <?php endif; ?>
                           class="widget-option input-textarea admin__control-text <?php if ($isRequired): ?>required-entry _required valid<?php endif; ?>"><%- data.<?= /** @noEscape */ $fieldName; ?> %></textarea>
                 <?php endif; ?>
 
-                <?= $block->addCustomField($fieldName, $fieldData['type'], $parameterName, $htmlId, $htmlName, $fieldData, true); ?>
+                <?= /* @noEscape */ $block->addCustomField($fieldName, $fieldData['type'], $parameterName, $htmlId, $htmlName, $fieldData, true); ?>
 
                 <?php if (isset($fieldData["description"])): ?>
                 <div class="note admin__field-note"><?= /* @noEscape */ $block->escapeDescription($fieldData["description"]); ?></div>

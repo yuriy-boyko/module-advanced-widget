@@ -6,7 +6,7 @@
         "MIT"
     ],
     "require": {
-        "php": "^8.1",
+        "php": "~8.1.0 || ~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0",
         "magento/framework": "*",
         "magento/module-backend": "*",
         "magento/module-catalog": "*",
@@ -14,8 +14,10 @@
         "magento/module-store": "*",
         "magento/module-widget": "*",
         "magento/module-page-builder": "^2.0",
-        "mage-os/module-page-builder-widget": "*",
         "ezyang/htmlpurifier": "^4.14"
+    },
+    "suggest": {
+        "mage-os/module-page-builder-widget": "The CMS Widget element of Page Builder, with stage previews of widgets"
     },
     "authors": [
         {

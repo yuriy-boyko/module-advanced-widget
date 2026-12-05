@@ -5,37 +5,20 @@ namespace MageOS\AdvancedWidget\Plugin;
 
 use MageOS\AdvancedWidget\Block\WidgetField\Rows;
 use MageOS\AdvancedWidget\Model\RepeatableValueEncoder;
-use Magento\Framework\App\ObjectManager;
 use Magento\Framework\DataObject;
 use Magento\Framework\ObjectManager\ConfigInterface as ObjectManagerConfig;
-use Magento\Widget\Helper\Conditions;
 use Throwable;
 
 class SaveRepeatableItems
 {
     /**
-     * @var RepeatableValueEncoder
-     */
-    protected RepeatableValueEncoder $encoder;
-
-    /**
-     * @var ObjectManagerConfig
-     */
-    protected ObjectManagerConfig $objectManagerConfig;
-
-    /**
-     * @param Conditions $conditions
-     * @param RepeatableValueEncoder|null $encoder
-     * @param ObjectManagerConfig|null $objectManagerConfig
+     * @param RepeatableValueEncoder $encoder
+     * @param ObjectManagerConfig $objectManagerConfig
      */
     public function __construct(
-        protected Conditions $conditions,
-        ?RepeatableValueEncoder $encoder = null,
-        ?ObjectManagerConfig $objectManagerConfig = null
+        protected RepeatableValueEncoder $encoder,
+        protected ObjectManagerConfig $objectManagerConfig
     ) {
-        $this->encoder = $encoder ?: ObjectManager::getInstance()->get(RepeatableValueEncoder::class);
-        $this->objectManagerConfig = $objectManagerConfig
-            ?: ObjectManager::getInstance()->get(ObjectManagerConfig::class);
     }
 
     /**

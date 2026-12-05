@@ -175,4 +175,24 @@ class AbstractColumnsTest extends TestCase
     {
         $this->assertSame($expected, $this->block([])->getPreparedUrl($value));
     }
+
+    public function testConditionsKeepTheStoredValuesAndAnUnreadableValueGivesNoRows(): void
+    {
+        $rows = [['title' => 'T &amp; C'], ['title' => 'b']];
+
+        $this->assertSame($rows, $this->block(['conditions' => $this->encoder->encode($rows)])->getConditions());
+        $this->assertSame($rows, $this->block(['conditions_encoded' => $this->encoder->encode($rows)])->getConditions());
+        // saved by 1.0 with a backtick in a text: Conditions::decode() fails on it
+        $this->assertSame([], $this->block(['conditions' => '^[`1`:^[`title`:`a`b`^]^]'])->getConditions());
+        $this->assertSame([], $this->block([])->getConditions());
+    }
+
+    public function testRowsAsObjects(): void
+    {
+        $objects = $this->block(['repeatable_items' => $this->encoder->encode([['title' => 'a']])])
+            ->getRepeatableFieldAsObject('repeatable_items');
+
+        $this->assertCount(1, $objects);
+        $this->assertSame('a', $objects[0]->getData('title'));
+    }
 }

@@ -27,7 +27,7 @@ class AbstractColumns extends Template implements BlockInterface
     protected RepeatableValueEncoder $repeatableValueEncoder;
 
     /**
-     * @param Conditions $conditionsHelper
+     * @param Conditions $conditionsHelper not used any more; kept for widgets that call this constructor
      * @param Context $context
      * @param array $data
      * @param FieldValue|null $fieldValue
@@ -56,19 +56,8 @@ class AbstractColumns extends Template implements BlockInterface
      */
     public function getRepeatableField(string $name): array
     {
-        try {
-            $rows = $this->repeatableValueEncoder->decode($this->getData($name));
-        } catch (InvalidArgumentException $e) {
-            $this->_logger->warning(
-                sprintf('MageOS_AdvancedWidget: the rows of "%s" could not be decoded: %s', $name, $e->getMessage())
-            );
-            return [];
-        }
+        $rows = $this->decodeRows($name);
         foreach ($rows as $index => $row) {
-            if (!is_array($row)) {
-                unset($rows[$index]);
-                continue;
-            }
             foreach ($row as $key => $value) {
                 if (is_string($value)) {
                     $rows[$index][$key] = $this->fieldValue->decode($value);
@@ -77,6 +66,27 @@ class AbstractColumns extends Template implements BlockInterface
         }
         // a list in the order of the admin table (rows moved there keep their original index as key)
         return array_values($rows);
+    }
+
+    /**
+     * The rows stored in a parameter, values as stored (not decoded); a value that can't be decoded gives no rows
+     * (logged) instead of breaking the page
+     *
+     * @param string $name
+     * @return array<int|string, array<string, mixed>>
+     */
+    private function decodeRows(string $name): array
+    {
+        try {
+            $rows = $this->repeatableValueEncoder->decode($this->getData($name));
+        } catch (InvalidArgumentException $e) {
+            $this->_logger->warning(
+                sprintf('MageOS_AdvancedWidget: the rows of "%s" could not be decoded: %s', $name, $e->getMessage())
+            );
+            return [];
+        }
+
+        return array_filter($rows, 'is_array');
     }
 
     /**
@@ -139,37 +149,24 @@ class AbstractColumns extends Template implements BlockInterface
     }
 
     /**
+     * The rows of getRepeatableField() as DataObjects
+     *
      * @param string $name
-     * @return array
-     * Returns an array of DataObject
+     * @return DataObject[]
      */
     public function getRepeatableFieldAsObject(string $name): array
     {
-        $content = $this->getRepeatableField($name);
-
-        if ($content && is_array($content)) {
-            return array_map(
-                function ($data) {
-                    return new DataObject($data);
-                },
-                $content
-            );
-        }
-
-        return $content;
-
+        return array_map(static fn (array $row): DataObject => new DataObject($row), $this->getRepeatableField($name));
     }
 
     /**
+     * The rows of the "conditions" (or "conditions_encoded") parameter, values as stored (the format of version 1.0)
+     *
      * @return array
      */
     public function getConditions(): array
     {
-        $conditions = $this->getData('conditions_encoded')
-            ? $this->getData('conditions_encoded')
-            : $this->getData('conditions');
-
-        return $conditions ? $this->conditionsHelper->decode($conditions) : [];
+        return $this->decodeRows($this->getData('conditions_encoded') ? 'conditions_encoded' : 'conditions');
     }
 
     /**

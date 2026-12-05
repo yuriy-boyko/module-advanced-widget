@@ -27,14 +27,14 @@ $isRequired = isset($fieldData['required']) && $fieldData['required'];
     <input data-field="<?= /** @noEscape */ $fieldName; ?>"
             <?php if ($isModal): ?>
             id="<?= /** @noEscape */ "edit_image_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
-            data-name="parameters[<?= $parameterName; ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
+            data-name="parameters[<?= $escaper->escapeHtmlAttr($parameterName) ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
             <?php else: ?>
             id="<?= /** @noEscape */ "image_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
             <?php endif; ?>
             data-type="<?= /** @noEscape */ $fieldData['type'] ?>"
             name="<?= /** @noEscape */ $htmlName; ?>[<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
-            type="hidden" value="<%- data.<?= /** @noEscape */ $fieldName; ?> %>"
-            value="<%- data.<?=  $fieldName; ?> %>"
+            type="hidden"
+            value="<%- data.<?= /** @noEscape */ $fieldName; ?> %>"
             <?php if ($isRequired): ?>
             aria-invalid="false"
             <?php endif; ?>
@@ -44,7 +44,7 @@ $isRequired = isset($fieldData['required']) && $fieldData['required'];
             <img class="preview-image" tabindex="0" src="" />
         </a>
         <div class="actions">
-            <button type="button" class="action-remove" data-linked-input="parameters[<?= $parameterName; ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]">
+            <button type="button" class="action-remove" data-linked-input="parameters[<?= $escaper->escapeHtmlAttr($parameterName) ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]">
                 <span><?= $escaper->escapeHtml(__('Delete image')); ?></span>
             </button>
         </div>

@@ -27,14 +27,14 @@ $isRequired = isset($fieldData['required']) && $fieldData['required'];
 <input data-field="<?= /** @noEscape */ $fieldName; ?>"
         <?php if ($isModal): ?>
         id="edit_<?= /** @noEscape */ "{$fieldName}_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
-        data-name="parameters[<?= $parameterName; ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
+        data-name="parameters[<?= $escaper->escapeHtmlAttr($parameterName) ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
         <?php else: ?>
         id="<?= /** @noEscape */ "{$fieldName}_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
         <?php endif; ?>
         data-type="<?= /** @noEscape */ $fieldData['type'] ?>"
         name="<?= /** @noEscape */ $htmlName; ?>[<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
         type="hidden"
-        value="<%- data.<?=  $fieldName; ?> %>"
+        value="<%- data.<?= /** @noEscape */ $fieldName; ?> %>"
         <?php if ($isRequired): ?>
         aria-invalid="false"
         <?php endif; ?>
@@ -44,7 +44,7 @@ $isRequired = isset($fieldData['required']) && $fieldData['required'];
     <div class="preview-sku"><%- data.<?= /** @noEscape */ $fieldName; ?>_sku %></div>
     <img class="preview-image" width="75" style="padding-top: 10px;" src="<%- data.<?= /** @noEscape */ $fieldName; ?>_image %>" />
     <div class="actions">
-        <button type="button" class="action-remove" data-linked-input="parameters[<?= $parameterName; ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]">
+        <button type="button" class="action-remove" data-linked-input="parameters[<?= $escaper->escapeHtmlAttr($parameterName) ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]">
             <span><?= $escaper->escapeHtml(__('Delete product')); ?></span>
         </button>
     </div>

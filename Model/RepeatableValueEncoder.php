@@ -16,6 +16,10 @@ use Magento\Widget\Helper\Conditions;
  * four-digit hex code; also for braces inside strings). The same is done for `%` (Magento's directive parser url-decodes
  * parameters) and for `< > & " '` (so HTML escaping applied to the stored content can't change the value).
  *
+ * The slash of every `media/` is written as a unicode escape as well: Magento's media content sync looks for images in
+ * saved content with patterns such as `src=".*\/media\/(.*?)"`, which matched an image path inside the rows and read on
+ * to the end of the attribute (`There is no such media asset with path "wysiwyg/a.jpg`,`title`:..."` in the log).
+ *
  * The result only contains characters that survive the directive unchanged, and it is still read by the unchanged
  * Conditions::decode(): values saved before this change decode as before, and older versions of the module read new values.
  */
@@ -30,6 +34,11 @@ class RepeatableValueEncoder
      * Braces are JSON syntax too: escaped only inside strings.
      */
     private const BRACE_CHARACTERS = ['{', '}'];
+
+    /**
+     * Text that Magento's media content patterns read as the start of a media path (`/media/`, `media/` at the start).
+     */
+    private const MEDIA_PATH = 'media/';
 
     /**
      * @param Conditions $conditions
@@ -55,6 +64,8 @@ class RepeatableValueEncoder
             | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
         );
         $json = strtr($json, self::unicodeEscapes(self::STRING_ESCAPED_CHARACTERS));
+        // "media/" only occurs inside strings (JSON syntax has no letters outside them except true/false/null)
+        $json = str_replace(self::MEDIA_PATH, 'media' . self::unicodeEscapes(['/'])['/'], $json);
         $braces = self::unicodeEscapes(self::BRACE_CHARACTERS);
         $json = (string)preg_replace_callback(
             '/"(?:[^"\\\\]|\\\\.)*"/u',

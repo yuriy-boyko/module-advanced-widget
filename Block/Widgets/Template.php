@@ -134,6 +134,6 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
         $allowableTags = '<div><h1><h2><h3><h4><h5><h6><p><ul><ol><li><img><svg><br><hr><span><strong><em><i><b><s><mark><sup><del>',
         $allowHtmlEntities = false
     ): string {
-        return parent::stripTags($data, $allowableTags);
+        return parent::stripTags($data, $allowableTags, $allowHtmlEntities);
     }
 }

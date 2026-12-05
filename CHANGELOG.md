@@ -4,14 +4,81 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 2.0.0 - unreleased
+A major version: widget templates and code built on 1.x may need changes (see "Upgrading from 1.x"). Content saved by
+1.x keeps working, and 1.x reads rows saved by 2.0.
+### Upgrading from 1.x
+- **WYSIWYG fields:** with Magento's new media gallery, inserted images are stored as `{{media url="..."}}`. Templates
+  that print a WYSIWYG parameter without `getHtml()` / `getRowHtml()` (for example
+  `html_entity_decode($block->getData('content'))`) print the directive as text. See the README, "WYSIWYG".
+- **`getRepeatableField()` returns a list** (keys `0, 1, 2` in the order shown in the admin). Code that used the stored
+  keys (`$rows[2]`) may get another row.
+- **Repeatable parameters** are recognised by their `Rows` block; without a widget configuration the parameter name
+  must start with `repeatable_`, as documented. A parameter that only contained `repeatable_` in its name is no longer
+  encoded as rows.
+- **Product fields in rows** are the fields declared with type `product`. A field named `product...` with another type
+  is no longer looked up as a product id.
+- **Text and HTML values:** print them with `getText()`, `getTextWithBreaks()`, `getHtml()`, `getRowText()` and
+  `getRowHtml()`; values arrive HTML-escaped (once or twice) and `stripTags()` is not a sanitizer.
+- **New dependency** `ezyang/htmlpurifier` (`^4.14`). `mage-os/module-page-builder-widget` is no longer required
+  (now a composer `suggest`): install it for the CMS Widget element of Page Builder.
+- **Admin script of the rows table** moved from `renderer.phtml` into `js/rows.js` (config as JSON). Gone: the globals
+  `window.<htmlId>RowsControl`, `window.mageosEditRowModalIndex`, `window.mageosEditProductModalInput`,
+  `window.productSelectionModal`, `window.mageos.wyiwyg_config`, the inline `onclick` handlers of the rows, the hidden
+  `[delete]` input of each row, `js/imagefield.js` with its `widgetImageField` alias and the unminified
+  `js/lib/jscolor.js`. Custom row field components keep their arguments; `control.<name>Fields` no longer starts with
+  the type name, and the `mageos_row_modal_update_customfields_<htmlId>` listeners are no longer removed after each save
+  (register them once per table). `mageos_row_modal_edit_<htmlId>` now also passes the row's `data` and `index`: set
+  the modal's values there (before it opens), not when the component is called with `isModal`, which happens after the
+  modal opened and would overwrite a value entered meanwhile. See the README, "Field types".
+- **Constructors:** `Block\Adminhtml\Renderer\Repeatable` (no request, product repository or JSON serializer;
+  `FieldValue` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
+  `ViewModel\ProductData` (a `LoggerInterface`) changed; subclasses or
+  `di.xml` arguments that pass them must follow. `Repeatable::getWysiwygConfig()` returns an array.
+- **Plugins:** `WysiwygImagePlugin::aroundGetImageHtmlDeclaration()` was removed and `aroundGetOnInsertUrl()` is now
+  `afterGetFilebrowserSetupObject()`; code that extended them must follow.
+- Deploy the admin static content after upgrading (`setup:static-content:deploy` in production; in developer mode
+  remove the compiled admin `styles.css`).
 ### Added
 - Frontend helpers in `Block\Widgets\AbstractColumns` for text and HTML parameters: `getText()`, `getTextWithBreaks()`, `getHtml()` (sanitized with HTMLPurifier against a configurable allow-list), and `getRowText()` / `getRowHtml()` for row values. They remove the HTML escaping a value can arrive with (the Page Builder "CMS Widget" element escapes parameters, and Page Builder escapes the stored directive again), so HTML from WYSIWYG fields renders as HTML.
 - `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.
+- Translations: `i18n/en_US.csv` and `i18n/it_IT.csv` (Italian) for the rows table, the Edit Row modal and the image
+  and product fields.
 - Composer dependency `ezyang/htmlpurifier` (`^4.14`), used by `getHtml()` / `getRowHtml()`. Recent Magento versions already install it, but older ones don't require it.
 ### Changed
+- README: new introduction and feature list, and new screenshots in `doc/images` (excluded from Composer
+  archives by `.gitattributes`); the old screenshots in `doc/` are removed.
+- The rows table loads the products of all its product fields in one query (was one per field and row), and
+  `ViewModel\ProductData::getProductById()` takes the image keys to resize as an optional second argument.
 - **Templates that print a WYSIWYG parameter without `getHtml()` / `getRowHtml()` may need an update.** With Magento's new media gallery, images inserted into a WYSIWYG widget field are now stored as `{{media url="..."}}` (static URLs are no longer forced in every editor). Only the helpers (or Magento's page/block filter) turn the directive into a URL; `html_entity_decode($block->getData('content'))` prints it as text. Values saved before are not affected. See the README, "WYSIWYG".
 ### Fixed
+- An image chosen in a row with the enhanced media gallery could keep the gallery's URL instead of its path (and show no
+  preview): its `{{media}}` directive is url-encoded base64, which the field didn't decode.
+- `ProductData::getProductById()` (product row fields): an image that can't be built leaves that image empty (logged)
+  instead of breaking the widget.
+- Row field descriptions are translated, like their labels (a module's `i18n` files can translate them).
+- The "Edit Row" gear of a row was smaller than the delete icon and had no pointer cursor where the rows table is not a
+  direct field of the form's fieldset: it now has the delete icon's size, colour and cursor everywhere.
+- Every stored row carried `"delete":""`: the hidden delete flag of each row was saved with it (rows saved before keep
+  it until they are saved again).
+- Opening "Edit Row" ran the modal handlers of every row of the table (each added row registered them again): colour
+  pickers were created several times on the same input. The field scripts now register them once per table.
+- The image and WYSIWYG row fields used `_` (underscore) without loading it.
+- Product grid of the rows: the product name and image URL were printed unescaped into the admin page, and each grid
+  row loaded its product (now read from the grid's collection). A product name with `&` showed as `&amp;` in the row
+  after it was picked.
+- The TextArea and WYSIWYG fields hid every `.control-value` of the admin page with an inline style (read-only values
+  of other fields on a widget instance page, for example). The parameter's label no longer shows the value instead.
+- The rows table never got its `validation-error` frame (it looked for a form that doesn't exist).
+- Select row fields printed option values and labels unescaped and untranslated; the "Edit Row" modal labels are
+  translated as well.
+- A title section (`Renderer\Title`) printed the untranslated description.
+- The media gallery URL of image fields got a second `?` when the admin URL had a query already.
+- `getConditions()` / `getRepeatableFields()` (rows of 1.0) stopped the page on a value that can't be decoded; they now
+  give no rows and log a warning, like `getRepeatableField()`.
+- `stripTags()` ignored its `$allowHtmlEntities` argument.
+- Saving content whose widget has rows with image paths logged `There is no such media asset with path "wysiwyg/a.jpg`,`title`:..."` in `exception.log`: Magento's media content sync found `/media/` inside the encoded rows and read on to the end of the attribute. The rows encoder now writes the slash of `media/` as a unicode escape (`Conditions::decode()` reads it as before). Rows saved before log the error until they are saved again. Images in rows are not linked to the content in the media gallery (the sync's patterns can't read them).
+- `ATTRIBUTION.md`: the licence of each source the module was based on (staempfli/magento2-module-widget-extra-fields is used under its AFL-3.0 option; dadolun95/magento2-repeatable-widget is by the module's author).
 - Rows table: the "Add Row" footer spans every column (it was one column short when all row fields are shown in the table), and the field label sits above the table on the whole width instead of wrapping in the label column.
 - README: the admin styles must be deployed after installing (developer mode keeps an admin `styles.css` compiled before the module, without the drag handle icon and the full-width rows).
 - Widget instances (Content > Widgets) with a repeatable parameter could not be saved ("Array to string conversion" in `Widget\Instance::generateLayoutUpdateXml()`: Magento joins array parameters with commas). The rows are now encoded while the layout update is generated, as in a widget directive; the instance keeps them as an array (`Plugin\WidgetInstanceRepeatableItems`).

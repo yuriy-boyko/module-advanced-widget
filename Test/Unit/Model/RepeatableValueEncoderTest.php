@@ -45,6 +45,9 @@ class RepeatableValueEncoderTest extends TestCase
             'html' => ['<p class="x">Hello <strong>bold</strong> &amp; <a href="https://e.x/?a=1&b=2">link</a></p>'],
             'newlines' => ["line one\nline two\r\n"],
             'unicode' => ['✓ é 日本'],
+            'media path' => ['/media/wysiwyg/home/a.jpg'],
+            'media path without slash' => ['media/wysiwyg/a.jpg'],
+            'media url' => ['https://shop.test/pub/media/wysiwyg/a.jpg'],
             'all together' => ['a|b `c` ^[d^] {e} }} "q" \'s\' <b>x</b> & y \\ %41 ✓'],
         ];
     }
@@ -82,6 +85,59 @@ class RepeatableValueEncoderTest extends TestCase
         $params = $tokenizer->tokenize();
 
         $this->assertSame($rows, $this->encoder->decode($params['repeatable_items']));
+    }
+
+    /**
+     * The patterns of Magento's media content sync (Magento_MediaContentCms, Magento_MediaContentCatalog and
+     * Magento_MediaGalleryRenditions, etc/media_content.xml), copied so the test needs no Magento installation.
+     */
+    public static function mediaContentPatterns(): array
+    {
+        return [
+            'cms media_gallery' => ['/{{media url="?(.*?)"?}}/'],
+            'cms wysiwyg' => ['/src=".*\\/media\\/(.*?)"/'],
+            'catalog_image' => ['/^\\/?media\\/(.*)/'],
+            'catalog_image_with_pub' => ['/^\\/pub\\/?media\\/(.*)/'],
+            'renditions media_gallery_renditions' => ['/{{media url=(?:"|&amp;quot;)(?:.renditions)?(.*?)(?:"|&amp;quot;)}}/'],
+            'renditions media_gallery' => ['/{{media url="?(?:.*?\\.renditions\\/)?(.*?)"?}}/'],
+            'renditions wysiwyg' => ['/src=".*\\/media\\/(?:.renditions\\/)*(.*?)"/'],
+        ];
+    }
+
+    /**
+     * Saving content with image paths in rows logged "There is no such media asset with path "wysiwyg/a.jpg`,`title`:..."":
+     * the sync's patterns found the path inside the encoded rows and read on to the end of the attribute.
+     */
+    #[DataProvider('mediaContentPatterns')]
+    public function testMediaContentSyncFindsNoPathInsideEncodedRows(string $pattern): void
+    {
+        $rows = [
+            ['image' => '/media/wysiwyg/home/a.jpg', 'title' => 'First'],
+            ['image' => 'media/wysiwyg/b.jpg', 'link' => 'https://shop.test/pub/media/c.jpg'],
+            ['image' => '{{media url="wysiwyg/d.jpg"}}', 'title' => 'Directive'],
+        ];
+        $encoded = $this->encoder->encode($rows);
+        // Page Builder content with an image before the widget: the wysiwyg pattern starts at that src
+        $content = '<figure><img src="https://shop.test/media/wysiwyg/banner.jpg" alt=""></figure>'
+            . '<div data-content-type="mageos_widget">{{widget type="X" repeatable_items="' . $encoded . '"}}</div>';
+
+        $this->assertStringNotContainsString('media/', $encoded);
+        $this->assertSame(0, preg_match($pattern, $encoded));
+        preg_match_all($pattern, $content, $matches);
+        foreach ($matches[1] ?? [] as $path) {
+            $this->assertSame('wysiwyg/banner.jpg', $path, 'only the real image of the content is found');
+        }
+        $this->assertSame($rows, $this->encoder->decode($encoded));
+    }
+
+    public function testRowsSavedBeforeTheMediaPathEscapeAreStillRead(): void
+    {
+        $rows = [['image' => '/media/wysiwyg/a.jpg', 'title' => 'Saved before']];
+        // the encoding of the previous version: "media/" written as it is
+        $previous = str_replace('media|u002f', 'media/', $this->encoder->encode($rows));
+
+        $this->assertStringContainsString('/media/wysiwyg/a.jpg', $previous);
+        $this->assertSame($rows, $this->encoder->decode($previous));
     }
 
     public function testDecodesValuesSavedWithThePreviousEncoding(): void
