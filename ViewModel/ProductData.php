@@ -53,7 +53,7 @@ class ProductData implements ArgumentInterface
             $product = $this->productRepository->getById($id);
         } catch (NoSuchEntityException $e) {
             return null;
-        } catch (\Exception $e) {
+        } catch (\Exception $e) { // @phpstan-ignore catch.neverThrown (database errors are not declared)
             $this->logger->error(
                 sprintf('MageOS_AdvancedWidget: product %d could not be read: %s', $id, $e->getMessage())
             );
