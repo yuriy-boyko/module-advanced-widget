@@ -6,6 +6,7 @@ namespace MageOS\AdvancedWidget\ViewModel;
 use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Helper\Image as ImageHelper;
+use Magento\Catalog\Model\Product;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Psr\Log\LoggerInterface;
@@ -26,6 +27,8 @@ class ProductData implements ArgumentInterface
     ];
 
     /**
+     * Constructor
+     *
      * @param ProductRepositoryInterface $productRepository
      * @param ImageHelper $imageHelper
      * @param LoggerInterface $logger
@@ -38,6 +41,8 @@ class ProductData implements ArgumentInterface
     }
 
     /**
+     * A product with the requested image URLs set as data
+     *
      * @param int $id
      * @param string[]|null $images the keys of IMAGES to set (each one resizes an image); null sets all of them
      * @return ProductInterface|null null when the product doesn't exist or can't be read
@@ -49,8 +54,14 @@ class ProductData implements ArgumentInterface
         } catch (NoSuchEntityException $e) {
             return null;
         } catch (\Exception $e) {
-            $this->logger->error(sprintf('MageOS_AdvancedWidget: product %d could not be read: %s', $id, $e->getMessage()));
+            $this->logger->error(
+                sprintf('MageOS_AdvancedWidget: product %d could not be read: %s', $id, $e->getMessage())
+            );
             return null;
+        }
+        if (!$product instanceof Product) {
+            // the image helper needs the product model (the repository always returns one)
+            return $product;
         }
         foreach ($images ?? array_keys(self::IMAGES) as $key) {
             if (!isset(self::IMAGES[$key])) {

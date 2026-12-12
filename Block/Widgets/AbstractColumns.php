@@ -10,6 +10,7 @@ use Magento\Framework\App\ObjectManager;
 use Magento\Framework\DataObject;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\UrlInterface;
+use Magento\Store\Model\Store;
 use Magento\Framework\View\Element\Template\Context;
 use Magento\Widget\Block\BlockInterface;
 use Magento\Widget\Helper\Conditions;
@@ -27,9 +28,11 @@ class AbstractColumns extends Template implements BlockInterface
     protected RepeatableValueEncoder $repeatableValueEncoder;
 
     /**
+     * Constructor
+     *
      * @param Conditions $conditionsHelper not used any more; kept for widgets that call this constructor
      * @param Context $context
-     * @param array $data
+     * @param array<string,mixed> $data
      * @param FieldValue|null $fieldValue
      * @param RepeatableValueEncoder|null $repeatableValueEncoder
      */
@@ -41,18 +44,27 @@ class AbstractColumns extends Template implements BlockInterface
         ?RepeatableValueEncoder $repeatableValueEncoder = null
     ) {
         parent::__construct($context, $data);
-        $this->fieldValue = $fieldValue ?: ObjectManager::getInstance()->get(FieldValue::class);
-        $this->repeatableValueEncoder = $repeatableValueEncoder
-            ?: ObjectManager::getInstance()->get(RepeatableValueEncoder::class);
+        if ($fieldValue === null) {
+            /** @var FieldValue $fieldValue */
+            $fieldValue = ObjectManager::getInstance()->get(FieldValue::class);
+        }
+        if ($repeatableValueEncoder === null) {
+            /** @var RepeatableValueEncoder $repeatableValueEncoder */
+            $repeatableValueEncoder = ObjectManager::getInstance()->get(RepeatableValueEncoder::class);
+        }
+        $this->fieldValue = $fieldValue;
+        $this->repeatableValueEncoder = $repeatableValueEncoder;
     }
 
     /**
-     * Rows of a repeatable parameter, each an array of `field => value`. String values are decoded (no escaping layers left):
-     * escape them for the output context, or use getRowText() / getRowHtml(). A value that can't be decoded gives no rows
-     * (logged) instead of breaking the page.
+     * Get repeatable field
+     *
+     * Rows of a repeatable parameter, each an array of `field => value`. String values are decoded (no escaping layers
+     * left): escape them for the output context, or use getRowText() / getRowHtml(). A value that can't be decoded
+     * gives no rows (logged) instead of breaking the page.
      *
      * @param string $name
-     * @return array
+     * @return list<array<string, mixed>>
      */
     public function getRepeatableField(string $name): array
     {
@@ -69,6 +81,8 @@ class AbstractColumns extends Template implements BlockInterface
     }
 
     /**
+     * Decode rows
+     *
      * The rows stored in a parameter, values as stored (not decoded); a value that can't be decoded gives no rows
      * (logged) instead of breaking the page
      *
@@ -126,7 +140,7 @@ class AbstractColumns extends Template implements BlockInterface
     /**
      * A text value of a row from getRepeatableField(), escaped for HTML, with line breaks as `<br />`.
      *
-     * @param array $row
+     * @param array<string,mixed> $row
      * @param string $key
      * @return string
      */
@@ -138,7 +152,7 @@ class AbstractColumns extends Template implements BlockInterface
     /**
      * An HTML value of a row from getRepeatableField() (wysiwyg row field), sanitized and ready to print.
      *
-     * @param array $row
+     * @param array<string,mixed> $row
      * @param string $key
      * @param bool $sanitize
      * @return string
@@ -162,7 +176,7 @@ class AbstractColumns extends Template implements BlockInterface
     /**
      * The rows of the "conditions" (or "conditions_encoded") parameter, values as stored (the format of version 1.0)
      *
-     * @return array
+     * @return array<int|string, array<string, mixed>>
      */
     public function getConditions(): array
     {
@@ -170,8 +184,10 @@ class AbstractColumns extends Template implements BlockInterface
     }
 
     /**
-     * Full URL of an image value. Accepts every form an image field can hold: a media-relative path (`wysiwyg/a.jpg`), a
-     * path with the media folder (`/media/wysiwyg/a.jpg`, `/pub/media/...`, as the media gallery inserts it), a
+     * Get image url by path
+     *
+     * Full URL of an image value. Accepts every form an image field can hold: a media-relative path (`wysiwyg/a.jpg`),
+     * a path with the media folder (`/media/wysiwyg/a.jpg`, `/pub/media/...`, as the media gallery inserts it), a
      * `{{media url="..."}}` directive, or an absolute / protocol-relative URL (returned as it is, e.g. a CDN). An empty
      * value gives an empty string.
      *
@@ -193,6 +209,7 @@ class AbstractColumns extends Template implements BlockInterface
         }
         $mediaUrl = $this->getMediaUrl();
         $normalized = '/' . ltrim($path, '/');
+        // phpcs:ignore Magento2.Functions.DiscouragedFunction -- only the path of the store's own media URL
         $mediaPath = '/' . trim((string)parse_url($mediaUrl, PHP_URL_PATH), '/') . '/';
         foreach (array_unique([$mediaPath, '/pub/media/', '/media/']) as $prefix) {
             if ($prefix !== '//' && str_starts_with($normalized, $prefix)) {
@@ -217,20 +234,24 @@ class AbstractColumns extends Template implements BlockInterface
     }
 
     /**
+     * Media URL of the current store
+     *
      * @return string
      * @throws NoSuchEntityException
      */
     public function getMediaUrl(): string
     {
-        return $this->_storeManager
-            ->getStore()
-            ->getBaseUrl(UrlInterface::URL_TYPE_MEDIA);
+        $store = $this->_storeManager->getStore();
+
+        return $store instanceof Store ? $store->getBaseUrl(UrlInterface::URL_TYPE_MEDIA) : '';
     }
 
     /**
+     * Get prepared url
+     *
      * A link value ready for href: absolute URLs, protocol-relative URLs, other schemes (`mailto:`, `tel:`), anchors
-     * (`#top`) and query-only links are returned as they are; a relative path (`about-us`, `/gear/bags.html?x=1#y`) becomes
-     * a URL of the current store with the path kept exactly as typed (no trailing slash is added).
+     * (`#top`) and query-only links are returned as they are; a relative path (`about-us`, `/gear/bags.html?x=1#y`)
+     * becomes a URL of the current store with the path kept exactly as typed (no trailing slash is added).
      *
      * @param mixed $urlLink
      * @return string
@@ -252,6 +273,8 @@ class AbstractColumns extends Template implements BlockInterface
     }
 
     /**
+     * A description parameter ready to print (sanitized HTML)
+     *
      * @param string $descriptionField
      * @return string
      */

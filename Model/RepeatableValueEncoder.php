@@ -10,18 +10,20 @@ use Magento\Widget\Helper\Conditions;
 /**
  * Turns the rows of a repeatable parameter into a value that fits in a widget directive attribute, and back.
  *
- * The format is the one of Magento's Conditions helper (JSON whose reserved characters are replaced: `{` -> `^[`, `}` -> `^]`,
- * `"` -> backtick, `\` -> `|`). That replacement is not reversible when the text itself contains a backtick, `|`, `^[` or `^]`,
- * so before it every such character inside the JSON strings is written as a JSON unicode escape (a backslash, `u` and the
- * four-digit hex code; also for braces inside strings). The same is done for `%` (Magento's directive parser url-decodes
- * parameters) and for `< > & " '` (so HTML escaping applied to the stored content can't change the value).
+ * The format is the one of Magento's Conditions helper (JSON whose reserved characters are replaced: `{` -> `^[`, `}`
+ * -> `^]`, `"` -> backtick, `\` -> `|`). That replacement is not reversible when the text itself contains a backtick,
+ * `|`, `^[` or `^]`, so before it every such character inside the JSON strings is written as a JSON unicode escape (a
+ * backslash, `u` and the four-digit hex code; also for braces inside strings). The same is done for `%` (Magento's
+ * directive parser url-decodes parameters) and for `< > & " '` (so HTML escaping applied to the stored content can't
+ * change the value).
  *
  * The slash of every `media/` is written as a unicode escape as well: Magento's media content sync looks for images in
  * saved content with patterns such as `src=".*\/media\/(.*?)"`, which matched an image path inside the rows and read on
  * to the end of the attribute (`There is no such media asset with path "wysiwyg/a.jpg`,`title`:..."` in the log).
  *
  * The result only contains characters that survive the directive unchanged, and it is still read by the unchanged
- * Conditions::decode(): values saved before this change decode as before, and older versions of the module read new values.
+ * Conditions::decode(): values saved before this change decode as before, and older versions of the module read new
+ * values.
  */
 class RepeatableValueEncoder
 {
@@ -41,6 +43,8 @@ class RepeatableValueEncoder
     private const MEDIA_PATH = 'media/';
 
     /**
+     * Constructor
+     *
      * @param Conditions $conditions
      * @param Normalizer $normalizer
      */
@@ -53,7 +57,7 @@ class RepeatableValueEncoder
     /**
      * Encodes the rows for a widget directive attribute.
      *
-     * @param array $rows
+     * @param array<int|string,mixed> $rows
      * @return string
      */
     public function encode(array $rows): string
@@ -63,10 +67,10 @@ class RepeatableValueEncoder
             JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
             | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
         );
-        $json = strtr($json, self::unicodeEscapes(self::STRING_ESCAPED_CHARACTERS));
+        $json = strtr($json, $this->unicodeEscapes(self::STRING_ESCAPED_CHARACTERS));
         // "media/" only occurs inside strings (JSON syntax has no letters outside them except true/false/null)
-        $json = str_replace(self::MEDIA_PATH, 'media' . self::unicodeEscapes(['/'])['/'], $json);
-        $braces = self::unicodeEscapes(self::BRACE_CHARACTERS);
+        $json = str_replace(self::MEDIA_PATH, 'media' . $this->unicodeEscapes(['/'])['/'], $json);
+        $braces = $this->unicodeEscapes(self::BRACE_CHARACTERS);
         $json = (string)preg_replace_callback(
             '/"(?:[^"\\\\]|\\\\.)*"/u',
             static fn (array $match): string => strtr($match[0], $braces),
@@ -82,7 +86,7 @@ class RepeatableValueEncoder
      * @param string[] $characters
      * @return array<string, string>
      */
-    private static function unicodeEscapes(array $characters): array
+    private function unicodeEscapes(array $characters): array
     {
         $map = [];
         foreach ($characters as $character) {
@@ -92,13 +96,15 @@ class RepeatableValueEncoder
     }
 
     /**
+     * Decode
+     *
      * Decodes a stored value: an encoded string (this format or the earlier one) or an array (widget instances keep the
      * parameters as arrays). An empty value gives no rows.
      *
      * @param mixed $value
-     * @return array
-     * @throws InvalidArgumentException when the value can't be decoded (for example text saved by an earlier version that
-     *                                  contained a backtick or `|`)
+     * @return array<int|string, mixed>
+     * @throws InvalidArgumentException when the value can't be decoded (for example text saved by an earlier version
+     *                                  that contained a backtick or `|`)
      */
     public function decode(mixed $value): array
     {
@@ -109,8 +115,6 @@ class RepeatableValueEncoder
         if ($value === '') {
             return [];
         }
-        $rows = $this->conditions->decode($value);
-
-        return is_array($rows) ? $rows : [];
+        return $this->conditions->decode($value);
     }
 }

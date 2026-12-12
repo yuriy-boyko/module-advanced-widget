@@ -21,6 +21,8 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
 {
 
     /**
+     * Constructor
+     *
      * @param Context $context
      * @param Data $backendHelper
      * @param CategoryFactory $categoryFactory
@@ -28,7 +30,7 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
      * @param Category $resourceCategory
      * @param Product $resourceProduct
      * @param StoreManagerInterface $storeManager
-     * @param array $data
+     * @param array<string,mixed> $data
      */
     public function __construct(
         protected Context $context,
@@ -52,7 +54,8 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
     }
 
     /**
-     * Adds additional parameter to URL for loading only products grid
+     * The URL that loads only the products grid
+     *
      * @return string
      */
     public function getGridUrl(): string
@@ -70,6 +73,8 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
     }
 
     /**
+     * The product chooser of a widget parameter, with the label of the chosen product
+     *
      * @param AbstractElement $element
      * @return AbstractElement
      * @throws LocalizedException
@@ -99,25 +104,17 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
 
         if ($element->getValue()) {
             $value = explode('/', (string)$element->getValue());
-            $productId = false;
-            if (isset($value[0]) && isset($value[1]) && $value[0] == 'product') {
-                $productId = $value[1];
-            }
-            $categoryId = isset($value[2]) ? $value[2] : false;
+            $productId = $value[0] === 'product' ? (int)($value[1] ?? 0) : 0;
+            $categoryId = (int)($value[2] ?? 0);
+            $storeId = (int)$this->storeManager->getStore()->getId();
             $label = '';
             if ($categoryId) {
-                $label = $this->_resourceCategory->getAttributeRawValue(
-                    $categoryId,
-                    'name',
-                    $this->storeManager->getStore()
-                ) . '/';
+                $name = $this->_resourceCategory->getAttributeRawValue($categoryId, 'name', $storeId);
+                $label = (is_string($name) ? $name : '') . '/';
             }
             if ($productId) {
-                $label .= $this->_resourceProduct->getAttributeRawValue(
-                    $productId,
-                    'name',
-                    $this->storeManager->getStore()
-                );
+                $name = $this->_resourceProduct->getAttributeRawValue($productId, 'name', $storeId);
+                $label .= is_string($name) ? $name : '';
             }
             $chooser->setLabel($label);
         }
@@ -138,10 +135,14 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
             $collection->addAttributeToSelect(['thumbnail', 'small_image']);
         }
 
-        return parent::setCollection($collection);
+        parent::setCollection($collection);
+
+        return $this;
     }
 
     /**
+     * Adds the thumbnail column before the columns of Magento's product chooser
+     *
      * @return Extended
      * @throws \Exception
      */
@@ -178,7 +179,9 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
                     var image = cells[0].down("img");
                     var text = function (cell) { return cell.textContent.replace(/^\s+|\s+$/g, ""); };
                     window.dispatchEvent(new CustomEvent("mageos_product_rows_selection' . $chooserJsObjectID . '", {
-                        detail: {id: text(cells[1]), sku: text(cells[2]), name: text(cells[3]), image: image ? image.src : ""}
+                        detail: {
+                            id: text(cells[1]), sku: text(cells[2]), name: text(cells[3]), image: image ? image.src : ""
+                        }
                     }));
                 }
             ';
@@ -188,11 +191,13 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
     }
 
     /**
-     * @param $id
+     * The product grid of a rows field, in a hidden container that the field's "Select Product" opens
+     *
+     * @param string $id id of the rows field
      * @return string
      * @throws LocalizedException
      */
-    public function getMainFormHtml($id): string
+    public function getMainFormHtml(string $id): string
     {
         $chooser = $this->getLayout()->createBlock(
             Chooser::class

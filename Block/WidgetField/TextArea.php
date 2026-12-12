@@ -11,9 +11,11 @@ class TextArea extends \Magento\Backend\Block\Template
 {
 
     /**
+     * Constructor
+     *
      * @param Context $context
      * @param Factory $elementFactory
-     * @param array $data
+     * @param array<string,mixed> $data
      */
     public function __construct(
         Context $context,
@@ -24,6 +26,8 @@ class TextArea extends \Magento\Backend\Block\Template
     }
 
     /**
+     * Replaces the parameter's field with a textarea
+     *
      * @param AbstractElement $element
      * @return AbstractElement
      */

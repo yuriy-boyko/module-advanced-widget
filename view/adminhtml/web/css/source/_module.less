@@ -1,41 +1,58 @@
+//  Rows field of the widget forms (repeatable parameters)
+
+//
+//  Variables
+//  _____________________________________________
+
+@mageos-aw-icon__color: #7f7c7a;
+@mageos-aw-error__border-color: #f00;
+@mageos-aw-edit__color: #514943;
+@mageos-aw-edit-hover__color: #303030;
+
+//
+//  Rows table
+//  _____________________________________________
+
 .admin__fieldset > .admin__field {
     &.repeatable_widget {
+        //  The table is below the label, so the label gets the whole width instead of the label column
         > .admin__field-label {
-            text-align: left;
-            // the table is below the label: the label gets the whole width instead of the label column
-            width: auto;
-            float: none;
             display: block;
+            float: none;
+            text-align: left;
+            width: auto;
         }
         > .admin__field-control {
-            width: calc(~'100% - 24px');
             float: none;
+            width: calc(~'100% - 24px');
             .order-handle {
                 position: relative;
-                .icon-grid:before {
-                    -webkit-font-smoothing: antialiased;
-                    font-family: 'Admin Icons';
-                    font-style: normal;
-                    font-weight: normal;
-                    line-height: 1;
-                    speak: none;
-                    color: #7f7c7a;
-                    content: '\e617';
-                    cursor: move;
-                    cursor: grab;
-                    cursor: -moz-grab;
-                    cursor: -webkit-grab;
-                    display: block;
-                    font-size: 16px;
-                    position: absolute;
-                    top: 50%;
-                    transform: translateY(-50%);
+                .icon-grid {
+                    &:before {
+                        -webkit-font-smoothing: antialiased;
+                        color: @mageos-aw-icon__color;
+                        content: '\e617';
+                        cursor: move;
+                        cursor: grab;
+                        cursor: -moz-grab;
+                        cursor: -webkit-grab;
+                        display: block;
+                        font-family: 'Admin Icons';
+                        font-size: 16px;
+                        font-style: normal;
+                        font-weight: normal;
+                        line-height: 1;
+                        position: absolute;
+                        speak: none;
+                        top: 50%;
+                        transform: translateY(-50%);
+                    }
                 }
             }
             .repeater-column {
-                vertical-align: top;
                 padding: 20px 10px;
-                .repeater-column__content {
+                vertical-align: top;
+                .repeater-column-content {
                     display: flex;
                     flex-wrap: wrap;
                     &.with_tooltip {
@@ -44,7 +61,7 @@
                             width: 50px;
                         }
                         > :not(:first-child) {
-                            width: calc(~"100% - 60px");
+                            width: calc(~'100% - 60px');
                         }
                     }
                     .admin__image-field {
@@ -53,20 +70,24 @@
                 }
             }
             .col-delete {
-                vertical-align: top;
                 padding: 20px 10px;
+                vertical-align: top;
             }
         }
         &.validation-error {
-            border: solid 1px red;
+            border: solid 1px @mageos-aw-error__border-color;
         }
     }
 }
 
-// "Edit Row" gear next to the delete button of a row: same size, colour and cursor as the delete icon, wherever the
-// options form is shown (widget instance, Page Builder CMS Widget element)
+//
+//  Edit Row gear next to the delete button of a row
+//  _____________________________________________
+
+//  Same size, colour and cursor as the delete icon, wherever the options form is shown (widget instance, Page Builder
+//  CMS Widget element)
 .mageos-rows-edit {
-    color: #514943;
+    color: @mageos-aw-edit__color;
     cursor: pointer;
     display: inline-block;
     font-size: 2rem;
@@ -75,6 +96,6 @@
     vertical-align: middle;
     &:hover,
     &:focus {
-        color: #303030;
+        color: @mageos-aw-edit-hover__color;
     }
 }

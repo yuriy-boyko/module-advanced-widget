@@ -11,6 +11,7 @@ use Magento\Framework\Data\Form\Element\AbstractElement;
 use Magento\Framework\Data\Form\Element\Factory;
 use Magento\Framework\Data\Form\Element\Text;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\View\Helper\SecureHtmlRenderer;
 
 /**
  * Image widget parameter: a text input with a button opening the media gallery
@@ -18,19 +19,25 @@ use Magento\Framework\Exception\LocalizedException;
 class Image extends Template
 {
     /**
+     * Constructor
+     *
      * @param Context $context
      * @param Factory $elementFactory
-     * @param array $data
+     * @param SecureHtmlRenderer $secureRenderer
+     * @param array<string,mixed> $data
      */
     public function __construct(
         Context $context,
         protected Factory $elementFactory,
+        private readonly SecureHtmlRenderer $secureRenderer,
         array $data = []
     ) {
         parent::__construct($context, $data);
     }
 
     /**
+     * Adds the image input and its media gallery button to the parameter
+     *
      * @param AbstractElement $element Form Element
      * @return AbstractElement
      * @throws LocalizedException
@@ -69,7 +76,7 @@ class Image extends Template
         $element->setValue(null);
 
         $element->setData('after_element_html', $input->getElementHtml() . $chooser->toHtml()
-            . "<script>require(['mage/adminhtml/browser']);</script>");
+            . $this->secureRenderer->renderTag('script', [], "require(['mage/adminhtml/browser']);", false));
 
         return $element;
     }

@@ -9,6 +9,7 @@ use Magento\Framework\Controller\Result\Raw;
 use Magento\Framework\Controller\Result\RawFactory;
 use Magento\Framework\Registry;
 use Magento\Framework\UrlInterface;
+use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 
@@ -16,6 +17,8 @@ class Chooser extends \Magento\Cms\Controller\Adminhtml\Wysiwyg\Images\OnInsert
 {
 
     /**
+     * Constructor
+     *
      * @param Context $context
      * @param Registry $coreRegistry
      * @param RawFactory $resultRawFactory
@@ -56,6 +59,8 @@ class Chooser extends \Magento\Cms\Controller\Adminhtml\Wysiwyg\Images\OnInsert
     }
 
     /**
+     * The inserted image as a widget value: a store-relative path or URL
+     *
      * @param string $content
      * @param bool $renderAsTag
      * @return string
@@ -63,10 +68,11 @@ class Chooser extends \Magento\Cms\Controller\Adminhtml\Wysiwyg\Images\OnInsert
      */
     protected function toWidgetValue(string $content, bool $renderAsTag): string
     {
-        $baseUrls = array_unique([
-            $this->storeManager->getStore()->getBaseUrl(UrlInterface::URL_TYPE_WEB, true),
-            $this->storeManager->getStore()->getBaseUrl(UrlInterface::URL_TYPE_WEB, false),
-        ]);
+        $store = $this->storeManager->getStore();
+        $baseUrls = $store instanceof Store ? array_unique([
+            $store->getBaseUrl(UrlInterface::URL_TYPE_WEB, true),
+            $store->getBaseUrl(UrlInterface::URL_TYPE_WEB, false),
+        ]) : [];
 
         if ($renderAsTag) {
             return str_replace($baseUrls, '/', $content);

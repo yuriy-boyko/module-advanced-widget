@@ -45,15 +45,32 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   `afterGetFilebrowserSetupObject()`; code that extended them must follow.
 - Deploy the admin static content after upgrading (`setup:static-content:deploy` in production; in developer mode
   remove the compiled admin `styles.css`).
+- **Requires Magento 2.4.7 or later (or the Mage-OS releases based on it) and PHP 8.2 or later**: the Magento modules
+  are required with real version constraints instead of `*`, matching the versions CI tests.
+- **Typed signatures** for `Block\Adminhtml\Renderer\Repeatable::getRepeaterTemplate()`,
+  `getRepeaterEditModalTemplate()`, `renderRowTemplate()`, `getMainFormHtml()` and
+  `Block\Adminhtml\Product\Widget\Chooser::getMainFormHtml()`; classes that override them must use compatible types.
+  `Block\WidgetField\Image` takes a `SecureHtmlRenderer` as a new constructor argument.
+- The CSS class `repeater-column__content` of the rows table is now `repeater-column-content`.
 ### Added
 - Frontend helpers in `Block\Widgets\AbstractColumns` for text and HTML parameters: `getText()`, `getTextWithBreaks()`, `getHtml()` (sanitized with HTMLPurifier against a configurable allow-list), and `getRowText()` / `getRowHtml()` for row values. They remove the HTML escaping a value can arrive with (the Page Builder "CMS Widget" element escapes parameters, and Page Builder escapes the stored directive again), so HTML from WYSIWYG fields renders as HTML.
 - `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.
 - Translations: `i18n/en_US.csv` and `i18n/it_IT.csv` (Italian) for the rows table, the Edit Row modal and the image
   and product fields.
 - Composer dependency `ezyang/htmlpurifier` (`^4.14`), used by `getHtml()` / `getRowHtml()`. Recent Magento versions already install it, but older ones don't require it.
+- `SECURITY.md` (report vulnerabilities to security@mage-os.org or through GitHub's private vulnerability
+  reporting), `phpstan.neon` (level 8), `phpunit.xml.dist`, `phpcs.xml.dist` and `require-dev` for running the checks
+  in the module folder.
+- Integration tests (`Test/Integration`) for the rows of a widget instance, their storefront output and the module's
+  wiring.
+- README sections "Compatibility", "Troubleshooting", "Tests" and "Security".
 ### Changed
-- README: new introduction and feature list, and new screenshots in `doc/images` (excluded from Composer
-  archives by `.gitattributes`); the old screenshots in `doc/` are removed.
+- README: new introduction and feature list, and new screenshots in `docs/images` (the documentation folder is now
+  `docs/`, excluded from Composer archives by `.gitattributes` with `.github/`); the old screenshots are removed.
+- The admin scripts of the rows table and the image field are printed with Magento's `SecureHtmlRenderer`, so
+  Magento's Content Security Policy allows them (`Magento_Csp` adds their hash to the policy).
+- PHPStan level 8 and the Magento coding standard report no errors or warnings; the admin LESS uses variables and
+  Magento's LESS conventions (no visual change).
 - The rows table loads the products of all its product fields in one query (was one per field and row), and
   `ViewModel\ProductData::getProductById()` takes the image keys to resize as an optional second argument.
 - **Templates that print a WYSIWYG parameter without `getHtml()` / `getRowHtml()` may need an update.** With Magento's new media gallery, images inserted into a WYSIWYG widget field are now stored as `{{media url="..."}}` (static URLs are no longer forced in every editor). Only the helpers (or Magento's page/block filter) turn the directive into a URL; `html_entity_decode($block->getData('content'))` prints it as text. Values saved before are not affected. See the README, "WYSIWYG".

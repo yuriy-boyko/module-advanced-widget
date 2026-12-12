@@ -21,18 +21,20 @@ class Title extends Template implements FormElementRenderer
     protected $_template = 'MageOS_AdvancedWidget::widget/field/title.phtml';
 
     /**
+     * Renders the section title
+     *
      * @param AbstractElement $element
      * @return string
      */
-    public function render(
-        AbstractElement $element
-    ): string
+    public function render(AbstractElement $element): string
     {
         $this->element = $element;
         return $this->toHtml();
     }
 
     /**
+     * The element being rendered
+     *
      * @return AbstractElement
      */
     public function getElement(): AbstractElement

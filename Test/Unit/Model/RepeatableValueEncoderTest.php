@@ -16,9 +16,18 @@ use PHPUnit\Framework\TestCase;
 
 class RepeatableValueEncoderTest extends TestCase
 {
+    /**
+     * @var Conditions
+     */
     private Conditions $conditions;
+    /**
+     * @var RepeatableValueEncoder
+     */
     private RepeatableValueEncoder $encoder;
 
+    /**
+     * Set up
+     */
     protected function setUp(): void
     {
         $this->conditions = new Conditions(new Json(), new Normalizer());
@@ -27,6 +36,8 @@ class RepeatableValueEncoderTest extends TestCase
 
     /**
      * Text an editor may type, including every character the Conditions encoding or the directive gives a meaning to.
+     *
+     * @return array<string, array<int, mixed>>
      */
     public static function values(): array
     {
@@ -52,6 +63,12 @@ class RepeatableValueEncoderTest extends TestCase
         ];
     }
 
+    /**
+     * Test round trip
+     *
+     * @param string $value
+     * @dataProvider values
+     */
     #[DataProvider('values')]
     public function testRoundTrip(string $value): void
     {
@@ -60,6 +77,12 @@ class RepeatableValueEncoderTest extends TestCase
         $this->assertSame($rows, $this->encoder->decode($this->encoder->encode($rows)));
     }
 
+    /**
+     * Test core conditions decode reads the new format
+     *
+     * @param string $value
+     * @dataProvider values
+     */
     #[DataProvider('values')]
     public function testCoreConditionsDecodeReadsTheNewFormat(string $value): void
     {
@@ -68,6 +91,12 @@ class RepeatableValueEncoderTest extends TestCase
         $this->assertSame($rows, $this->conditions->decode($this->encoder->encode($rows)));
     }
 
+    /**
+     * Test encoded value survives directive html escaping and core parser
+     *
+     * @param string $value
+     * @dataProvider values
+     */
     #[DataProvider('values')]
     public function testEncodedValueSurvivesDirectiveHtmlEscapingAndCoreParser(string $value): void
     {
@@ -81,15 +110,19 @@ class RepeatableValueEncoderTest extends TestCase
         $stored = htmlspecialchars($directive, ENT_NOQUOTES, 'UTF-8', true);
         $this->assertSame(1, preg_match(Template::CONSTRUCTION_PATTERN, $stored, $match));
         $tokenizer = new Parameter();
-        $tokenizer->setString($match[2]);
+        $tokenizer->setString($match[2] ?? '');
         $params = $tokenizer->tokenize();
 
         $this->assertSame($rows, $this->encoder->decode($params['repeatable_items']));
     }
 
     /**
+     * Media content patterns
+     *
      * The patterns of Magento's media content sync (Magento_MediaContentCms, Magento_MediaContentCatalog and
      * Magento_MediaGalleryRenditions, etc/media_content.xml), copied so the test needs no Magento installation.
+     *
+     * @return array<string, array<int, mixed>>
      */
     public static function mediaContentPatterns(): array
     {
@@ -98,15 +131,23 @@ class RepeatableValueEncoderTest extends TestCase
             'cms wysiwyg' => ['/src=".*\\/media\\/(.*?)"/'],
             'catalog_image' => ['/^\\/?media\\/(.*)/'],
             'catalog_image_with_pub' => ['/^\\/pub\\/?media\\/(.*)/'],
-            'renditions media_gallery_renditions' => ['/{{media url=(?:"|&amp;quot;)(?:.renditions)?(.*?)(?:"|&amp;quot;)}}/'],
+            'renditions media_gallery_renditions' => [
+                '/{{media url=(?:"|&amp;quot;)(?:.renditions)?(.*?)(?:"|&amp;quot;)}}/',
+            ],
             'renditions media_gallery' => ['/{{media url="?(?:.*?\\.renditions\\/)?(.*?)"?}}/'],
             'renditions wysiwyg' => ['/src=".*\\/media\\/(?:.renditions\\/)*(.*?)"/'],
         ];
     }
 
     /**
-     * Saving content with image paths in rows logged "There is no such media asset with path "wysiwyg/a.jpg`,`title`:..."":
-     * the sync's patterns found the path inside the encoded rows and read on to the end of the attribute.
+     * Test media content sync finds no path inside encoded rows
+     *
+     * Saving content with image paths in rows logged "There is no such media asset with path
+     * "wysiwyg/a.jpg`,`title`:..."": the sync's patterns found the path inside the encoded rows and read on to the end
+     * of the attribute.
+     *
+     * @param string $pattern
+     * @dataProvider mediaContentPatterns
      */
     #[DataProvider('mediaContentPatterns')]
     public function testMediaContentSyncFindsNoPathInsideEncodedRows(string $pattern): void
@@ -130,6 +171,9 @@ class RepeatableValueEncoderTest extends TestCase
         $this->assertSame($rows, $this->encoder->decode($encoded));
     }
 
+    /**
+     * Test rows saved before the media path escape are still read
+     */
     public function testRowsSavedBeforeTheMediaPathEscapeAreStillRead(): void
     {
         $rows = [['image' => '/media/wysiwyg/a.jpg', 'title' => 'Saved before']];
@@ -140,6 +184,9 @@ class RepeatableValueEncoderTest extends TestCase
         $this->assertSame($rows, $this->encoder->decode($previous));
     }
 
+    /**
+     * Test decodes values saved with the previous encoding
+     */
     public function testDecodesValuesSavedWithThePreviousEncoding(): void
     {
         $rows = [['title' => 'Old <b>row</b> "quoted"', 'image' => 'wysiwyg/a.jpg']];
@@ -148,6 +195,9 @@ class RepeatableValueEncoderTest extends TestCase
         $this->assertSame($rows, $this->encoder->decode($legacy));
     }
 
+    /**
+     * Test decode passes arrays through
+     */
     public function testDecodePassesArraysThrough(): void
     {
         $rows = [['title' => 'from a widget instance']];
@@ -155,12 +205,18 @@ class RepeatableValueEncoderTest extends TestCase
         $this->assertSame($rows, $this->encoder->decode($rows));
     }
 
+    /**
+     * Test decode of an empty value gives no rows
+     */
     public function testDecodeOfAnEmptyValueGivesNoRows(): void
     {
         $this->assertSame([], $this->encoder->decode(''));
         $this->assertSame([], $this->encoder->decode(null));
     }
 
+    /**
+     * Test decode of A broken value throws
+     */
     public function testDecodeOfABrokenValueThrows(): void
     {
         $this->expectException(InvalidArgumentException::class);

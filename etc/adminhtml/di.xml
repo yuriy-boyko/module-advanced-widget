@@ -8,12 +8,14 @@
                 <item name="selectFields" xsi:type="array">
                     <item name="type" xsi:type="string">select</item>
                     <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/select</item>
-                    <item name="template" xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/select.phtml</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/select.phtml</item>
                 </item>
                 <item name="imageFields" xsi:type="array">
                     <item name="type" xsi:type="string">image</item>
                     <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/image</item>
-                    <item name="template" xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/image.phtml</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/image.phtml</item>
                 </item>
                 <item name="productFields" xsi:type="array">
                     <item name="type" xsi:type="string">product</item>
@@ -23,18 +25,22 @@
                         <item name="imageSuffix" xsi:type="string">_image</item>
                     </item>
                     <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/product</item>
-                    <item name="mainFormHtmlBlock" xsi:type="object">MageOS\AdvancedWidget\Block\Adminhtml\Product\Widget\Chooser</item>
-                    <item name="template" xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/product.phtml</item>
+                    <item name="mainFormHtmlBlock"
+                          xsi:type="object">MageOS\AdvancedWidget\Block\Adminhtml\Product\Widget\Chooser</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/product.phtml</item>
                 </item>
                 <item name="wysiwygFields" xsi:type="array">
                     <item name="type" xsi:type="string">wysiwyg</item>
                     <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/wysiwyg</item>
-                    <item name="template" xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/wysiwyg.phtml</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/wysiwyg.phtml</item>
                 </item>
                 <item name="colorpickerFields" xsi:type="array">
                     <item name="type" xsi:type="string">colorpicker</item>
                     <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/colorpicker</item>
-                    <item name="template" xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/colorpicker.phtml</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/colorpicker.phtml</item>
                 </item>
             </argument>
         </arguments>
@@ -43,7 +49,8 @@
         <plugin name="mageos_save_widget_repeatable_items" type="MageOS\AdvancedWidget\Plugin\SaveRepeatableItems"/>
     </type>
     <type name="Magento\Widget\Model\Widget\Instance">
-        <plugin name="mageos_widget_instance_repeatable_items" type="MageOS\AdvancedWidget\Plugin\WidgetInstanceRepeatableItems"/>
+        <plugin name="mageos_widget_instance_repeatable_items"
+                type="MageOS\AdvancedWidget\Plugin\WidgetInstanceRepeatableItems"/>
     </type>
     <type name="Magento\Cms\Block\Adminhtml\Wysiwyg\Images\Content">
         <plugin name="mageos_wysiwyg_image_content" type="MageOS\AdvancedWidget\Plugin\WysiwygImagePlugin"/>

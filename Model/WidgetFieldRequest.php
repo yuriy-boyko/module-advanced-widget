@@ -20,9 +20,12 @@ class WidgetFieldRequest
     public const MEDIA_BROWSER_QUERY = ['isAjax' => 'true', 'current_tree_path' => 'd3lzaXd5Zw--'];
 
     /**
+     * Whether the request comes from an image field of a widget
+     *
      * @param RequestInterface $request
      * @return bool
      */
+    // phpcs:ignore Magento2.Functions.StaticFunction -- a pure check of the request, shared by an observer and a plugin
     public static function isWidgetFieldRequest(RequestInterface $request): bool
     {
         return (string)$request->getParam(self::PARAM) !== '';

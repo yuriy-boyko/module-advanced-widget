@@ -14,6 +14,9 @@ $htmlName = $block->getData('htmlName');
 $fieldData = $block->getData('fieldData');
 $isModal = $block->getData('isModal');
 $isRequired = isset($fieldData['required']) && $fieldData['required'];
+$requiredClass = $isRequired ? 'required-entry _required valid' : '';
+/** The name of the field in the rows of the parameter (mage/template code for the row index) */
+$rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- data.index %>][' . $fieldName . ']';
 ?>
 <div class="admin__image-field">
     <button type="button" class="action-default scalable primary"
@@ -27,7 +30,7 @@ $isRequired = isset($fieldData['required']) && $fieldData['required'];
     <input data-field="<?= /** @noEscape */ $fieldName; ?>"
             <?php if ($isModal): ?>
             id="<?= /** @noEscape */ "edit_image_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
-            data-name="parameters[<?= $escaper->escapeHtmlAttr($parameterName) ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
+            data-name="<?= /* @noEscape */ $rowName ?>"
             <?php else: ?>
             id="<?= /** @noEscape */ "image_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
             <?php endif; ?>
@@ -38,13 +41,13 @@ $isRequired = isset($fieldData['required']) && $fieldData['required'];
             <?php if ($isRequired): ?>
             aria-invalid="false"
             <?php endif; ?>
-            class="image-input <?php if ($isRequired): ?>required-entry _required valid<?php endif; ?>" />
+            class="image-input <?= /* @noEscape */ $requiredClass ?>" />
     <div class="file-uploader-preview" style="display:none">
         <a target="_blank" href="">
             <img class="preview-image" tabindex="0" src="" />
         </a>
         <div class="actions">
-            <button type="button" class="action-remove" data-linked-input="parameters[<?= $escaper->escapeHtmlAttr($parameterName) ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]">
+            <button type="button" class="action-remove" data-linked-input="<?= /* @noEscape */ $rowName ?>">
                 <span><?= $escaper->escapeHtml(__('Delete image')); ?></span>
             </button>
         </div>

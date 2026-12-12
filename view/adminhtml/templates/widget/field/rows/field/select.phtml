@@ -14,6 +14,9 @@ $htmlName = $block->getData('htmlName');
 $fieldData = $block->getData('fieldData');
 $isModal = $block->getData('isModal');
 $isRequired = isset($fieldData['required']) && $fieldData['required'];
+$requiredClass = $isRequired ? 'required-entry _required valid' : '';
+/** The name of the field in the rows of the parameter (mage/template code for the row index) */
+$rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- data.index %>][' . $fieldName . ']';
 /** A value as a JavaScript string inside the mage/template code below (no quote, tag or "%>" can end it) */
 $jsString = static fn ($value): string => str_replace('%', '\u0025', (string)json_encode(
     (string)$value,
@@ -23,7 +26,7 @@ $jsString = static fn ($value): string => str_replace('%', '\u0025', (string)jso
 <select data-field="<?= /** @noEscape */ $fieldName; ?>"
         <?php if ($isModal): ?>
         id="<?= /** @noEscape */ "edit_select_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
-        data-name="parameters[<?= $escaper->escapeHtmlAttr($parameterName) ?>][<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
+        data-name="<?= /* @noEscape */ $rowName ?>"
         <?php else: ?>
         id="<?= /** @noEscape */ "select_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
         <?php endif; ?>
@@ -32,10 +35,11 @@ $jsString = static fn ($value): string => str_replace('%', '\u0025', (string)jso
         <?php if ($isRequired): ?>
         aria-invalid="false"
         <?php endif; ?>
-        class="widget-option select admin__control-select <?php if ($isRequired): ?>required-entry _required valid<?php endif; ?>">
+        class="widget-option select admin__control-select <?= /* @noEscape */ $requiredClass ?>">
     <?php foreach ($fieldData['options'] as $value => $label): ?>
         <option value="<?= $escaper->escapeHtmlAttr((string)$value) ?>"
-            <% if (String(data.<?= /** @noEscape */ $fieldName ?>) === <?= /* @noEscape */ $jsString($value) ?>) { %>selected="selected"<% } %>>
+            <% if (String(data.<?= /** @noEscape */ $fieldName ?>) ===
+                <?= /* @noEscape */ $jsString($value) ?>) { %>selected="selected"<% } %>>
             <?= $escaper->escapeHtml(__($label)) ?>
         </option>
     <?php endforeach; ?>

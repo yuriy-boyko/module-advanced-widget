@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 use MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Repeatable;
 use Magento\Framework\Escaper;
+use Magento\Framework\View\Helper\SecureHtmlRenderer;
 
 /** @var Repeatable $block */
 /** @var Escaper $escaper */
+/** @var SecureHtmlRenderer $secureRenderer */
 
 $element = $block->getElement();
 $htmlId = $element->getHtmlId();
@@ -25,7 +27,10 @@ $config = $block->getRowsConfig($id);
             <tr>
                 <th><?= $escaper->escapeHtml(__('Sort order')) ?></th>
                 <?php foreach ($tableFields as $rowData): ?>
-                    <th><?= $escaper->escapeHtml(__($rowData['label'])) ?><?= !empty($rowData['required']) ? ' *' : '' ?></th>
+                    <th>
+                        <?= $escaper->escapeHtml(__($rowData['label'])) ?>
+                        <?= !empty($rowData['required']) ? '*' : '' ?>
+                    </th>
                 <?php endforeach; ?>
                 <th><?= $escaper->escapeHtml(__('Action')) ?></th>
             </tr>
@@ -50,11 +55,11 @@ $config = $block->getRowsConfig($id);
     <?php endif; ?>
 <?php endforeach; ?>
 <div id="<?= $escaper->escapeHtmlAttr($config['editorId']) ?>" style="display:none;"></div>
-<script>
-    require(['MageOS_AdvancedWidget/js/rows'], function (rows) {
-        rows(<?= /* @noEscape */ json_encode(
-            $config,
-            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
-        ) ?>);
-    });
-</script>
+<?php
+$configJson = json_encode(
+    $config,
+    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+);
+$script = "require(['MageOS_AdvancedWidget/js/rows'], function (rows) { rows({$configJson}); });";
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>

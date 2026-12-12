@@ -5,10 +5,17 @@ namespace MageOS\AdvancedWidget\Block\Widgets;
 
 class Template extends \Magento\Framework\View\Element\Template implements \Magento\Widget\Block\BlockInterface
 {
+    /**
+     * The tags stripTags() keeps by default
+     */
+    private const ALLOWED_TAGS = '<div><h1><h2><h3><h4><h5><h6><p><ul><ol><li><img><svg><br><hr><span><strong>'
+        . '<em><i><b><s><mark><sup><del>';
 
     /**
-     * @param array $expressions
-     * @param array $params
+     * CSS classes from expressions and their conditions, separated by spaces
+     *
+     * @param array<int|string,mixed> $expressions class names, or expressions mapped to their condition
+     * @param array<int|string,mixed> $params
      * @return string|null
      */
     public function resolveExpression(array $expressions, array $params): ?string
@@ -20,12 +27,8 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
                 if ($condition) {
                     $params["0"] = $condition;
                 }
-                if (
-                    $expression = $this->evaluateExpression(
-                        $expression,
-                        $params
-                    )
-                ) {
+                $expression = $this->evaluateExpression($expression, $params);
+                if ($expression) {
                     $output[] = $expression;
                 }
             } else {
@@ -46,7 +49,7 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
      *
      * @param string $expression
      *
-     * @return array
+     * @return array{0: string, 1: array<int, array<int, string>>, 2: string[]}
      */
     protected function parseExpression($expression): array
     {
@@ -65,7 +68,7 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
                 return '%' . array_push($optionals, $matches[1]) . '$s';
             },
             $expression,
-        );
+        ) ?? '';
 
         // match all parameters
         preg_match_all(
@@ -82,7 +85,7 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
      * Evaluate expression string.
      *
      * @param string $expression
-     * @param array  $params
+     * @param array<int|string,mixed> $params
      *
      * @return string
      */
@@ -117,13 +120,16 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
                 $args[] = $this->evaluateExpression($match, $params);
             }
 
-            $output = call_user_func_array('sprintf', $args);
+            $output = sprintf(...$args);
         }
 
         return trim($output);
     }
 
+    // phpcs:disable Generic.CodeAnalysis.UselessOverridingMethod -- the override changes the default allowed tags
     /**
+     * The data with only the allowed tags
+     *
      * @param string $data
      * @param string|null $allowableTags
      * @param bool $allowHtmlEntities
@@ -131,9 +137,10 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
      */
     public function stripTags(
         $data,
-        $allowableTags = '<div><h1><h2><h3><h4><h5><h6><p><ul><ol><li><img><svg><br><hr><span><strong><em><i><b><s><mark><sup><del>',
+        $allowableTags = self::ALLOWED_TAGS,
         $allowHtmlEntities = false
     ): string {
         return parent::stripTags($data, $allowableTags, $allowHtmlEntities);
     }
+    // phpcs:enable Generic.CodeAnalysis.UselessOverridingMethod
 }

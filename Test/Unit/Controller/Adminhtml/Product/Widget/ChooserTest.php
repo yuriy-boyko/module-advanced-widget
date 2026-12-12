@@ -9,6 +9,8 @@ use PHPUnit\Framework\TestCase;
 class ChooserTest extends TestCase
 {
     /**
+     * Test uses the acl resource of Magento's widget product chooser
+     *
      * The product picker must be allowed to the same admins as Magento's own widget product chooser; a resource that is
      * not declared in any acl.xml is only granted to full-access admins.
      */

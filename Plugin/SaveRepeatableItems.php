@@ -12,6 +12,8 @@ use Throwable;
 class SaveRepeatableItems
 {
     /**
+     * Constructor
+     *
      * @param RepeatableValueEncoder $encoder
      * @param ObjectManagerConfig $objectManagerConfig
      */
@@ -28,7 +30,7 @@ class SaveRepeatableItems
      * @param mixed $type
      * @param mixed $params
      * @param mixed $asIs
-     * @return array
+     * @return array{0: mixed, 1: array<string, mixed>, 2: mixed}
      */
     public function beforeGetWidgetDeclaration(
         \Magento\Widget\Model\Widget $subject,
@@ -44,8 +46,8 @@ class SaveRepeatableItems
      *
      * @param \Magento\Widget\Model\Widget $widget
      * @param mixed $type widget type (block class)
-     * @param array $params
-     * @return array
+     * @param array<string,mixed> $params
+     * @return array<string, mixed>
      */
     public function encodeRepeatableParams(\Magento\Widget\Model\Widget $widget, $type, array $params): array
     {
@@ -60,11 +62,13 @@ class SaveRepeatableItems
     }
 
     /**
+     * Is repeatable
+     *
      * A parameter is repeatable when its block is a Rows field. Without a widget config (unknown type) the name
      * decides: it must start with `repeatable_`.
      *
      * @param string $name
-     * @param array<string, mixed>|null $parameters
+     * @param array<string,mixed>|null $parameters
      * @return bool
      */
     protected function isRepeatable(string $name, ?array $parameters): bool
@@ -84,6 +88,8 @@ class SaveRepeatableItems
     }
 
     /**
+     * The parameters of the widget type as declared in widget.xml
+     *
      * @param \Magento\Widget\Model\Widget $widget
      * @param mixed $type
      * @return array<string, mixed>|null
@@ -105,7 +111,7 @@ class SaveRepeatableItems
     /**
      * The rows encoded for the directive, as a list in the order they were posted.
      *
-     * @param array $value
+     * @param array<int|string,mixed> $value rows
      * @return string
      */
     public function serialize(array $value): string

@@ -19,6 +19,13 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class RepeatableTest extends TestCase
 {
+    /**
+     * Renderer
+     *
+     * @param array<int|string,mixed> $rows
+     * @param array<string,mixed> $definitions
+     * @return Repeatable
+     */
     private function renderer(array $rows, array $definitions = []): Repeatable
     {
         $product = $this->createStub(Product::class);
@@ -47,9 +54,11 @@ class RepeatableTest extends TestCase
             'imageHelper' => $imageHelper,
             'fieldValue' => new FieldValue(new Escaper()),
         ]);
+        $this->assertInstanceOf(Repeatable::class, $renderer);
         // the block takes the escaper from its context, which is mocked
         (fn () => $this->_escaper = new Escaper())->call($renderer);
         $element = $objectManager->getObject(\Magento\Framework\Data\Form\Element\Text::class);
+        $this->assertInstanceOf(\Magento\Framework\Data\Form\Element\Text::class, $element);
         $element->setValue($rows);
         // what render() does before it renders the template
         (fn () => $this->element = $element)->call($renderer);
@@ -61,6 +70,9 @@ class RepeatableTest extends TestCase
         return $renderer;
     }
 
+    /**
+     * Test row whose product was deleted is kept
+     */
     public function testRowWhoseProductWasDeletedIsKept(): void
     {
         $values = $this->renderer([
@@ -77,16 +89,28 @@ class RepeatableTest extends TestCase
         $this->assertSame('', $values[1]['product_sku']);
     }
 
+    /**
+     * Test display keys of A product field are not looked up as products
+     */
     public function testDisplayKeysOfAProductFieldAreNotLookedUpAsProducts(): void
     {
         $values = $this->renderer([
-            ['title' => 'row', 'product' => '1', 'product_sku' => 'OLD', 'product_name' => 'Old name', 'product_image' => 'x'],
+            [
+                'title' => 'row',
+                'product' => '1',
+                'product_sku' => 'OLD',
+                'product_name' => 'Old name',
+                'product_image' => 'x',
+            ],
         ])->getValues();
 
         $this->assertCount(1, $values);
         $this->assertSame('24-MB04', $values[0]['product_sku']);
     }
 
+    /**
+     * Test only fields declared as product are looked up
+     */
     public function testOnlyFieldsDeclaredAsProductAreLookedUp(): void
     {
         $values = $this->renderer(
@@ -104,22 +128,34 @@ class RepeatableTest extends TestCase
         $this->assertSame('Strive Shoulder Pack', $values[0]['featured_name']);
     }
 
+    /**
+     * Test declared product field whose product was deleted keeps the row
+     */
     public function testDeclaredProductFieldWhoseProductWasDeletedKeepsTheRow(): void
     {
         $values = $this->renderer(
             [['product' => '999', 'title' => 'row']],
-            ['product' => ['label' => 'Product', 'type' => 'product'], 'title' => ['label' => 'Title', 'type' => 'text']]
+            [
+                'product' => ['label' => 'Product', 'type' => 'product'],
+                'title' => ['label' => 'Title', 'type' => 'text'],
+            ]
         )->getValues();
 
         $this->assertSame('row', $values[0]['title']);
         $this->assertSame('Product ID 999 not found', $values[0]['product_name']);
     }
 
+    /**
+     * Test no value gives no rows
+     */
     public function testNoValueGivesNoRows(): void
     {
         $this->assertSame([], $this->renderer([])->getValues());
     }
 
+    /**
+     * Test row values are decoded for the form
+     */
     public function testRowValuesAreDecodedForTheForm(): void
     {
         $values = $this->renderer([['title' => 'Tom &amp;amp; Jerry &lt;b&gt;']])->getValues();
@@ -127,28 +163,45 @@ class RepeatableTest extends TestCase
         $this->assertSame('Tom & Jerry <b>', $values[0]['title']);
     }
 
+    /**
+     * Test description keeps only simple formatting
+     *
+     * @param string $description
+     * @param string $expected
+     * @dataProvider descriptions
+     */
     #[\PHPUnit\Framework\Attributes\DataProvider('descriptions')]
     public function testDescriptionKeepsOnlySimpleFormatting(string $description, string $expected): void
     {
         $this->assertSame($expected, $this->renderer([])->escapeDescription($description));
     }
 
+    /**
+     * Test description is translated
+     */
     public function testDescriptionIsTranslated(): void
     {
         $renderer = $this->createMock(\Magento\Framework\Phrase\RendererInterface::class);
         $renderer->method('render')->willReturnCallback(
-            static fn (array $source): string => $source[0] === 'Optional <em>short</em> text' ? 'Testo <em>breve</em>' : $source[0]
+            static fn (array $source): string => $source[0] === 'Optional <em>short</em> text'
+                ? 'Testo <em>breve</em>'
+                : $source[0]
         );
         $previous = \Magento\Framework\Phrase::getRenderer();
         \Magento\Framework\Phrase::setRenderer($renderer);
         try {
-            $this->assertSame('Testo <em>breve</em>', $this->renderer([])->escapeDescription('Optional <em>short</em> text'));
+            $this->assertSame(
+                'Testo <em>breve</em>',
+                $this->renderer([])->escapeDescription('Optional <em>short</em> text')
+            );
         } finally {
             \Magento\Framework\Phrase::setRenderer($previous);
         }
     }
 
     /**
+     * Descriptions
+     *
      * @return array<string, string[]>
      */
     public static function descriptions(): array
@@ -156,7 +209,10 @@ class RepeatableTest extends TestCase
         return [
             'plain text' => ['26 x 26px', '26 x 26px'],
             'quote and backslash' => ["The card's path C:\\temp", 'The card&#039;s path C:\temp'],
-            'formatting' => ['<strong>Title, Text</strong>: only the label', '<strong>Title, Text</strong>: only the label'],
+            'formatting' => [
+                '<strong>Title, Text</strong>: only the label',
+                '<strong>Title, Text</strong>: only the label',
+            ],
             'line break' => ['one<br/>two', 'one<br>two'],
             'event handler' => ['<b onclick="x()">b</b>', '<b>b</b>'],
             'other tag only' => ['<script>x()</script>', '&lt;script&gt;x()&lt;/script&gt;'],

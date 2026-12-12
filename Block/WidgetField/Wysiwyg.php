@@ -23,10 +23,12 @@ class Wysiwyg extends Template
     private Config $wysiwygConfig;
 
     /**
+     * Constructor
+     *
      * @param Context $context
      * @param Factory $factoryElement
      * @param Config $wysiwygConfig
-     * @param array $data
+     * @param array<string,mixed> $data
      */
     public function __construct(
         Context $context,

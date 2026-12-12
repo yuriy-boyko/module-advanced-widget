@@ -13,6 +13,9 @@ use PHPUnit\Framework\TestCase;
 
 class SaveRepeatableItemsTest extends TestCase
 {
+    /**
+     * Plugin
+     */
     private function plugin(): SaveRepeatableItems
     {
         $encoder = $this->createStub(RepeatableValueEncoder::class);
@@ -25,6 +28,12 @@ class SaveRepeatableItemsTest extends TestCase
         return new SaveRepeatableItems($encoder, $config);
     }
 
+    /**
+     * Widget
+     *
+     * @param array<string,mixed>|null $parameters
+     * @return Widget
+     */
     private function widget(?array $parameters): Widget
     {
         $widget = $this->createStub(Widget::class);
@@ -33,11 +42,19 @@ class SaveRepeatableItemsTest extends TestCase
         return $widget;
     }
 
+    /**
+     * Block parameter
+     *
+     * @param string $class
+     */
     private static function blockParameter(string $class): DataObject
     {
         return new DataObject(['type' => 'block', 'helper_block' => new DataObject(['type' => $class])]);
     }
 
+    /**
+     * Test rows parameters are encoded whatever their name
+     */
     public function testRowsParametersAreEncodedWhateverTheirName(): void
     {
         $widget = $this->widget([
@@ -63,6 +80,9 @@ class SaveRepeatableItemsTest extends TestCase
         $this->assertSame('text', $params['title']);
     }
 
+    /**
+     * Test rows are stored as A list in the order posted
+     */
     public function testRowsAreStoredAsAListInTheOrderPosted(): void
     {
         $encoder = $this->createMock(RepeatableValueEncoder::class);
@@ -79,6 +99,9 @@ class SaveRepeatableItemsTest extends TestCase
         ]);
     }
 
+    /**
+     * Test without A widget config the name must start with repeatable
+     */
     public function testWithoutAWidgetConfigTheNameMustStartWithRepeatable(): void
     {
         [, $params] = $this->plugin()->beforeGetWidgetDeclaration($this->widget(null), 'Unknown', [

@@ -17,7 +17,7 @@ class Rows extends Template
 {
 
     /**
-     * @var array
+     * @var array<string, mixed>
      */
     protected $rows = [];
 
@@ -27,9 +27,11 @@ class Rows extends Template
     protected RepeatableValueEncoder $encoder;
 
     /**
+     * Constructor
+     *
      * @param Conditions $conditions not used any more; kept for row classes that call this constructor
      * @param Context $context
-     * @param array $data
+     * @param array<string,mixed> $data
      * @param RepeatableValueEncoder|null $encoder
      */
     public function __construct(
@@ -39,7 +41,11 @@ class Rows extends Template
         ?RepeatableValueEncoder $encoder = null
     ) {
         parent::__construct($context, $data);
-        $this->encoder = $encoder ?: ObjectManager::getInstance()->get(RepeatableValueEncoder::class);
+        if ($encoder === null) {
+            /** @var RepeatableValueEncoder $encoder */
+            $encoder = ObjectManager::getInstance()->get(RepeatableValueEncoder::class);
+        }
+        $this->encoder = $encoder;
     }
 
     /**

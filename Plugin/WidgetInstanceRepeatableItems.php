@@ -15,6 +15,8 @@ use Magento\Widget\Model\Widget\Instance;
 class WidgetInstanceRepeatableItems
 {
     /**
+     * Constructor
+     *
      * @param SaveRepeatableItems $repeatableItems
      * @param Widget $widget
      */
@@ -25,9 +27,11 @@ class WidgetInstanceRepeatableItems
     }
 
     /**
+     * Encodes the rows of repeatable parameters before the widget instance writes its layout update
+     *
      * @param Instance $subject
      * @param callable $proceed
-     * @param mixed ...$arguments container and template path
+     * @param mixed $arguments container and template path
      * @return string
      */
     public function aroundGenerateLayoutUpdateXml(Instance $subject, callable $proceed, ...$arguments): string

@@ -15,9 +15,11 @@ use Magento\Framework\DataObject;
 class Image extends AbstractRenderer
 {
     /**
+     * Constructor
+     *
      * @param Context $context
      * @param ImageHelper $imageHelper
-     * @param array $data
+     * @param array<string,mixed> $data
      */
     public function __construct(
         Context $context,
@@ -28,6 +30,8 @@ class Image extends AbstractRenderer
     }
 
     /**
+     * The thumbnail of the row's product (empty when it has none)
+     *
      * @param DataObject $row
      * @return string
      */

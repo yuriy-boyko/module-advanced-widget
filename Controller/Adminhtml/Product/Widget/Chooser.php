@@ -17,7 +17,7 @@ class Chooser extends \Magento\Backend\App\Action implements HttpPostActionInter
     /**
      * Content > Widgets, or the CMS Widget element of mage-os/module-page-builder-widget (when it is installed)
      *
-     * @inheritdoc
+     * @return bool
      */
     protected function _isAllowed()
     {
@@ -25,6 +25,8 @@ class Chooser extends \Magento\Backend\App\Action implements HttpPostActionInter
     }
 
     /**
+     * Constructor
+     *
      * @param Context $context
      * @param RawFactory $resultRawFactory
      * @param LayoutFactory $layoutFactory

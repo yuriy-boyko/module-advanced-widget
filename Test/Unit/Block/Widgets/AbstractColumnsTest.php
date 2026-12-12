@@ -20,9 +20,18 @@ use Psr\Log\LoggerInterface;
 
 class AbstractColumnsTest extends TestCase
 {
+    /**
+     * @var RepeatableValueEncoder
+     */
     private RepeatableValueEncoder $encoder;
+    /**
+     * @var LoggerInterface
+     */
     private LoggerInterface $logger;
 
+    /**
+     * Set up
+     */
     protected function setUp(): void
     {
         $conditions = new Conditions(new Json(), new Normalizer());
@@ -30,6 +39,12 @@ class AbstractColumnsTest extends TestCase
         $this->logger = $this->createStub(LoggerInterface::class);
     }
 
+    /**
+     * Block
+     *
+     * @param array<string,mixed> $data
+     * @return AbstractColumns
+     */
     private function block(array $data): AbstractColumns
     {
         $context = $this->createStub(Context::class);
@@ -44,15 +59,21 @@ class AbstractColumnsTest extends TestCase
         $urlBuilder->method('getDirectUrl')->willReturnCallback(fn (string $path) => 'https://shop.test/' . $path);
         $context->method('getUrlBuilder')->willReturn($urlBuilder);
 
-        return (new ObjectManager($this))->getObject(AbstractColumns::class, [
+        $block = (new ObjectManager($this))->getObject(AbstractColumns::class, [
             'conditionsHelper' => new Conditions(new Json(), new Normalizer()),
             'context' => $context,
             'data' => $data,
             'fieldValue' => new FieldValue(new Escaper()),
             'repeatableValueEncoder' => $this->encoder,
         ]);
+        $this->assertInstanceOf(AbstractColumns::class, $block);
+
+        return $block;
     }
 
+    /**
+     * Test repeatable field decodes rows and escaping layers
+     */
     public function testRepeatableFieldDecodesRowsAndEscapingLayers(): void
     {
         $block = $this->block([
@@ -67,6 +88,9 @@ class AbstractColumnsTest extends TestCase
         );
     }
 
+    /**
+     * Test repeatable field of A widget instance array
+     */
     public function testRepeatableFieldOfAWidgetInstanceArray(): void
     {
         $block = $this->block(['repeatable_items' => [['title' => 'Tom &amp; Jerry']]]);
@@ -79,11 +103,19 @@ class AbstractColumnsTest extends TestCase
      */
     public function testReorderedRowsAreReturnedAsAListInTheirOrder(): void
     {
-        $block = $this->block(['repeatable_items' => [2 => ['title' => 'c'], 0 => ['title' => 'a'], 1 => ['title' => 'b']]]);
+        $block = $this->block(
+            ['repeatable_items' => [2 => ['title' => 'c'], 0 => ['title' => 'a'], 1 => ['title' => 'b']]]
+        );
 
-        $this->assertSame([['title' => 'c'], ['title' => 'a'], ['title' => 'b']], $block->getRepeatableField('repeatable_items'));
+        $this->assertSame(
+            [['title' => 'c'], ['title' => 'a'], ['title' => 'b']],
+            $block->getRepeatableField('repeatable_items')
+        );
     }
 
+    /**
+     * Test undecodable rows are logged and give no rows
+     */
     public function testUndecodableRowsAreLoggedAndGiveNoRows(): void
     {
         $this->logger = $this->createMock(LoggerInterface::class);
@@ -93,11 +125,15 @@ class AbstractColumnsTest extends TestCase
         $this->assertSame([], $block->getRepeatableField('repeatable_items'));
     }
 
+    /**
+     * Test text and html helpers
+     */
     public function testTextAndHtmlHelpers(): void
     {
         $block = $this->block([
             'body_textarea' => "Line &amp;lt;b&amp;gt;one&amp;lt;/b&amp;gt;\nline two",
-            'body_wysiwyg' => '&amp;lt;p&amp;gt;Hi &amp;lt;strong&amp;gt;you&amp;lt;/strong&amp;gt;&amp;lt;script&amp;gt;x&amp;lt;/script&amp;gt;&amp;lt;/p&amp;gt;',
+            'body_wysiwyg' => '&amp;lt;p&amp;gt;Hi &amp;lt;strong&amp;gt;you&amp;lt;/strong&amp;gt;'
+                . '&amp;lt;script&amp;gt;x&amp;lt;/script&amp;gt;&amp;lt;/p&amp;gt;',
         ]);
 
         $this->assertSame("Line <b>one</b>\nline two", $block->getText('body_textarea'));
@@ -106,6 +142,9 @@ class AbstractColumnsTest extends TestCase
         $this->assertSame('', $block->getText('missing'));
     }
 
+    /**
+     * Test html helpers turn media directives into urls
+     */
     public function testHtmlHelpersTurnMediaDirectivesIntoUrls(): void
     {
         $block = $this->block(['body' => '<img src="{{media url="wysiwyg/a.jpg"}}" alt="" />']);
@@ -117,6 +156,9 @@ class AbstractColumnsTest extends TestCase
         );
     }
 
+    /**
+     * Test row helpers
+     */
     public function testRowHelpers(): void
     {
         $block = $this->block([]);
@@ -127,15 +169,26 @@ class AbstractColumnsTest extends TestCase
         $this->assertSame('', $block->getRowHtml($row, 'missing'));
     }
 
+    /**
+     * Image values
+     *
+     * @return array<string, array<int, mixed>>
+     */
     public static function imageValues(): array
     {
         return [
             'media-relative path' => ['wysiwyg/a.jpg', 'https://shop.test/media/wysiwyg/a.jpg'],
-            'path with media folder (media gallery insert)' => ['/media/wysiwyg/a.jpg', 'https://shop.test/media/wysiwyg/a.jpg'],
+            'path with media folder (media gallery insert)' => [
+                '/media/wysiwyg/a.jpg',
+                'https://shop.test/media/wysiwyg/a.jpg',
+            ],
             'path with pub/media' => ['/pub/media/wysiwyg/a.jpg', 'https://shop.test/media/wysiwyg/a.jpg'],
             'leading slash' => ['/wysiwyg/a.jpg', 'https://shop.test/media/wysiwyg/a.jpg'],
             'media directive' => ['{{media url="wysiwyg/a.jpg"}}', 'https://shop.test/media/wysiwyg/a.jpg'],
-            'escaped media directive' => ['{{media url=&quot;wysiwyg/a.jpg&quot;}}', 'https://shop.test/media/wysiwyg/a.jpg'],
+            'escaped media directive' => [
+                '{{media url=&quot;wysiwyg/a.jpg&quot;}}',
+                'https://shop.test/media/wysiwyg/a.jpg',
+            ],
             'absolute URL (CDN)' => ['https://cdn.example.com/a.jpg', 'https://cdn.example.com/a.jpg'],
             'store media URL' => ['https://shop.test/media/wysiwyg/a.jpg', 'https://shop.test/media/wysiwyg/a.jpg'],
             'protocol-relative URL' => ['//cdn.example.com/a.jpg', '//cdn.example.com/a.jpg'],
@@ -143,6 +196,13 @@ class AbstractColumnsTest extends TestCase
         ];
     }
 
+    /**
+     * Test image urls
+     *
+     * @param string $value
+     * @param string $expected
+     * @dataProvider imageValues
+     */
     #[\PHPUnit\Framework\Attributes\DataProvider('imageValues')]
     public function testImageUrls(string $value, string $expected): void
     {
@@ -152,6 +212,11 @@ class AbstractColumnsTest extends TestCase
         $this->assertSame($expected, $block->getImageUrl('image'));
     }
 
+    /**
+     * Link values
+     *
+     * @return array<string, array<int, mixed>>
+     */
     public static function linkValues(): array
     {
         return [
@@ -162,7 +227,10 @@ class AbstractColumnsTest extends TestCase
             'anchor' => ['#top', '#top'],
             'query only' => ['?page=2', '?page=2'],
             'relative path' => ['about-us', 'https://shop.test/about-us'],
-            'leading slash, .html kept without trailing slash' => ['/gear/bags.html', 'https://shop.test/gear/bags.html'],
+            'leading slash, .html kept without trailing slash' => [
+                '/gear/bags.html',
+                'https://shop.test/gear/bags.html',
+            ],
             'query and fragment kept' => ['/sale?x=1&y=2#list', 'https://shop.test/sale?x=1&y=2#list'],
             'path containing "http"' => ['/blog/http-guide', 'https://shop.test/blog/http-guide'],
             'escaped' => ['/sale?x=1&amp;amp;y=2', 'https://shop.test/sale?x=1&y=2'],
@@ -170,23 +238,37 @@ class AbstractColumnsTest extends TestCase
         ];
     }
 
+    /**
+     * Test prepared url
+     *
+     * @param string $value
+     * @param string $expected
+     * @dataProvider linkValues
+     */
     #[\PHPUnit\Framework\Attributes\DataProvider('linkValues')]
     public function testPreparedUrl(string $value, string $expected): void
     {
         $this->assertSame($expected, $this->block([])->getPreparedUrl($value));
     }
 
+    /**
+     * Test conditions keep the stored values and an unreadable value gives no rows
+     */
     public function testConditionsKeepTheStoredValuesAndAnUnreadableValueGivesNoRows(): void
     {
         $rows = [['title' => 'T &amp; C'], ['title' => 'b']];
 
         $this->assertSame($rows, $this->block(['conditions' => $this->encoder->encode($rows)])->getConditions());
-        $this->assertSame($rows, $this->block(['conditions_encoded' => $this->encoder->encode($rows)])->getConditions());
+        $block = $this->block(['conditions_encoded' => $this->encoder->encode($rows)]);
+        $this->assertSame($rows, $block->getConditions());
         // saved by 1.0 with a backtick in a text: Conditions::decode() fails on it
         $this->assertSame([], $this->block(['conditions' => '^[`1`:^[`title`:`a`b`^]^]'])->getConditions());
         $this->assertSame([], $this->block([])->getConditions());
     }
 
+    /**
+     * Test rows as objects
+     */
     public function testRowsAsObjects(): void
     {
         $objects = $this->block(['repeatable_items' => $this->encoder->encode([['title' => 'a']])])

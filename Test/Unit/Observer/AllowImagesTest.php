@@ -12,6 +12,11 @@ use PHPUnit\Framework\TestCase;
 
 class AllowImagesTest extends TestCase
 {
+    /**
+     * Requests
+     *
+     * @return array<string, array<int, mixed>>
+     */
     public static function requests(): array
     {
         return [
@@ -21,9 +26,20 @@ class AllowImagesTest extends TestCase
         ];
     }
 
+    /**
+     * Test static urls are allowed only for widget fields
+     *
+     * @param string|null $widgetParam
+     * @param bool $before
+     * @param bool $expected
+     * @dataProvider requests
+     */
     #[DataProvider('requests')]
-    public function testStaticUrlsAreAllowedOnlyForWidgetFields(?string $widgetParam, bool $before, bool $expected): void
-    {
+    public function testStaticUrlsAreAllowedOnlyForWidgetFields(
+        ?string $widgetParam,
+        bool $before,
+        bool $expected
+    ): void {
         $request = $this->createStub(RequestInterface::class);
         $request->method('getParam')->willReturnMap([['widget', null, $widgetParam]]);
         $result = new \stdClass();

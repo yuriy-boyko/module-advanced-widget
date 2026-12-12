@@ -14,6 +14,12 @@ use Psr\Log\LoggerInterface;
 #[\PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations]
 class ProductDataTest extends TestCase
 {
+    /**
+     * Product data
+     *
+     * @param ImageHelper $imageHelper
+     * @param LoggerInterface|null $logger
+     */
     private function productData(ImageHelper $imageHelper, ?LoggerInterface $logger = null): ProductData
     {
         $product = $this->getMockBuilder(Product::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
@@ -25,6 +31,9 @@ class ProductDataTest extends TestCase
         return new ProductData($repository, $imageHelper, $logger ?? $this->createStub(LoggerInterface::class));
     }
 
+    /**
+     * Test sets the requested image urls
+     */
     public function testSetsTheRequestedImageUrls(): void
     {
         $imageHelper = $this->createMock(ImageHelper::class);
@@ -34,16 +43,23 @@ class ProductDataTest extends TestCase
         $imageHelper->method('getUrl')->willReturn('https://shop.test/small.jpg');
 
         $product = $this->productData($imageHelper)->getProductById(1, ['mageos_small_image', 'unknown']);
+        $this->assertInstanceOf(Product::class, $product);
 
         $this->assertSame('https://shop.test/small.jpg', $product->getData('mageos_small_image'));
         $this->assertNull($product->getData('mageos_main_image'));
     }
 
+    /**
+     * Test A missing product gives null
+     */
     public function testAMissingProductGivesNull(): void
     {
         $this->assertNull($this->productData($this->createStub(ImageHelper::class))->getProductById(2));
     }
 
+    /**
+     * Test an image that cannot be built is left empty and logged
+     */
     public function testAnImageThatCannotBeBuiltIsLeftEmptyAndLogged(): void
     {
         $imageHelper = $this->createMock(ImageHelper::class);
@@ -54,7 +70,7 @@ class ProductDataTest extends TestCase
 
         $product = $this->productData($imageHelper, $logger)->getProductById(1);
 
-        $this->assertNotNull($product);
+        $this->assertInstanceOf(Product::class, $product);
         foreach (array_keys(ProductData::IMAGES) as $key) {
             $this->assertSame('', $product->getData($key));
         }

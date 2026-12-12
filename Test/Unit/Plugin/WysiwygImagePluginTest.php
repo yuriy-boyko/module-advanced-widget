@@ -11,6 +11,11 @@ use PHPUnit\Framework\TestCase;
 
 class WysiwygImagePluginTest extends TestCase
 {
+    /**
+     * Plugin
+     *
+     * @param string|null $widgetParam
+     */
     private function plugin(?string $widgetParam): WysiwygImagePlugin
     {
         $request = $this->createStub(RequestInterface::class);
@@ -19,6 +24,9 @@ class WysiwygImagePluginTest extends TestCase
         return new WysiwygImagePlugin($request, new Json());
     }
 
+    /**
+     * Content
+     */
     private function content(): Content
     {
         $content = $this->createStub(Content::class);
@@ -30,6 +38,8 @@ class WysiwygImagePluginTest extends TestCase
     }
 
     /**
+     * Test other editors keep Magento's insert
+     *
      * CMS pages, blocks, product descriptions and Page Builder open the gallery without the parameter and must keep
      * Magento's own insert ({{media url}} directives, store setting for static URLs).
      */
@@ -40,6 +50,9 @@ class WysiwygImagePluginTest extends TestCase
         $this->assertSame($setup, $this->plugin(null)->afterGetFilebrowserSetupObject($this->content(), $setup));
     }
 
+    /**
+     * Test widget fields use the modules insert
+     */
     public function testWidgetFieldsUseTheModulesInsert(): void
     {
         $setup = '{"headerText":"Media \"A\"","onInsertUrl":"https:\/\/shop.test\/onInsert","showBreadcrumbs":true}';

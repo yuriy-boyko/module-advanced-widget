@@ -17,6 +17,8 @@ use Magento\Framework\Event\ObserverInterface;
 class AllowImages implements ObserverInterface
 {
     /**
+     * Constructor
+     *
      * @param RequestInterface $request
      */
     public function __construct(
@@ -25,6 +27,8 @@ class AllowImages implements ObserverInterface
     }
 
     /**
+     * Allows the media gallery for an image field of a widget
+     *
      * @param Observer $observer
      */
     public function execute(Observer $observer): void

@@ -12,7 +12,7 @@ class Repeatable extends AbstractColumns implements BlockInterface
     /**
      * Fetches `conditions` containing serialized items then turns them into DataObjects
      *
-     * @return array
+     * @return DataObject[]
      */
     public function getRepeatableFields(): array
     {

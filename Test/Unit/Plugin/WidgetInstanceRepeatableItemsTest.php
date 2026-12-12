@@ -16,6 +16,12 @@ use PHPUnit\Framework\TestCase;
 #[AllowMockObjectsWithoutExpectations]
 class WidgetInstanceRepeatableItemsTest extends TestCase
 {
+    /**
+     * Instance
+     *
+     * @param array<string,mixed> $parameters
+     * @return Instance
+     */
     private function instance(array $parameters): Instance
     {
         $instance = $this->getMockBuilder(Instance::class)
@@ -31,6 +37,9 @@ class WidgetInstanceRepeatableItemsTest extends TestCase
         return $instance;
     }
 
+    /**
+     * Plugin
+     */
     private function plugin(): WidgetInstanceRepeatableItems
     {
         $repeatable = $this->createStub(SaveRepeatableItems::class);
@@ -44,6 +53,9 @@ class WidgetInstanceRepeatableItemsTest extends TestCase
         return new WidgetInstanceRepeatableItems($repeatable, $this->createStub(Widget::class));
     }
 
+    /**
+     * Test rows are encoded while the layout update is generated and restored afterwards
+     */
     public function testRowsAreEncodedWhileTheLayoutUpdateIsGeneratedAndRestoredAfterwards(): void
     {
         $rows = [['title' => 'a'], ['title' => 'b']];
@@ -65,6 +77,9 @@ class WidgetInstanceRepeatableItemsTest extends TestCase
         $this->assertSame(['title' => 'x', 'repeatable_items' => $rows], $instance->getData('widget_parameters'));
     }
 
+    /**
+     * Test instances without rows are left alone
+     */
     public function testInstancesWithoutRowsAreLeftAlone(): void
     {
         $instance = $this->instance(['title' => 'x']);

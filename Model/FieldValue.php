@@ -11,8 +11,9 @@ use Magento\Framework\Escaper;
  * Prepares stored widget values for output.
  *
  * A value can reach the block HTML-escaped once or more: the Page Builder "CMS Widget" element escapes text parameters
- * before building the directive, and Page Builder stores the directive as text, which escapes it again. A widget inserted
- * another way (editor "Insert Widget", widget instances) arrives with fewer layers. decode() removes all of them.
+ * before building the directive, and Page Builder stores the directive as text, which escapes it again. A widget
+ * inserted another way (editor "Insert Widget", widget instances) arrives with fewer layers. decode() removes all of
+ * them.
  *
  * Limitation: an entity the editor typed on purpose (for example the text `&lt;`) is decoded too.
  */
@@ -29,15 +30,20 @@ class FieldValue
     private ?HTMLPurifier $purifier = null;
 
     /**
+     * The HTML that html() keeps by default (HTMLPurifier "HTML.Allowed")
+     */
+    private const ALLOWED_HTML = 'p,br,div,span,strong,b,em,i,u,s,sub,sup,small,blockquote,pre,code,'
+        . 'h1,h2,h3,h4,h5,h6,ul,ol,li,hr,table,thead,tbody,tfoot,tr,th[colspan|rowspan],td[colspan|rowspan],'
+        . 'a[href|title|target|rel],img[src|alt|title|width|height],*[class|style]';
+
+    /**
      * @param Escaper $escaper
      * @param string $allowedHtml HTMLPurifier "HTML.Allowed" list of the HTML that html() keeps
      * @param string[] $allowedSchemes URI schemes allowed in links and images (relative URLs are always allowed)
      */
     public function __construct(
         protected Escaper $escaper,
-        protected string $allowedHtml = 'p,br,div,span,strong,b,em,i,u,s,sub,sup,small,blockquote,pre,code,'
-            . 'h1,h2,h3,h4,h5,h6,ul,ol,li,hr,table,thead,tbody,tfoot,tr,th[colspan|rowspan],td[colspan|rowspan],'
-            . 'a[href|title|target|rel],img[src|alt|title|width|height],*[class|style]',
+        protected string $allowedHtml = self::ALLOWED_HTML,
         protected array $allowedSchemes = ['http', 'https', 'mailto', 'tel']
     ) {
     }
@@ -54,7 +60,11 @@ class FieldValue
             return '';
         }
         $value = (string)$value;
-        for ($i = 0; $i < self::MAX_LAYERS && str_contains($value, '&'); $i++) {
+        for ($i = 0; $i < self::MAX_LAYERS; $i++) {
+            if (!str_contains($value, '&')) {
+                break;
+            }
+            // phpcs:ignore Magento2.Functions.DiscouragedFunction -- decoding the stored escaping layers is the point
             $decoded = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             if ($decoded === $value) {
                 break;
@@ -118,6 +128,8 @@ class FieldValue
     }
 
     /**
+     * HTML Purifier configured for the HTML of wysiwyg fields
+     *
      * @return HTMLPurifier
      */
     private function getPurifier(): HTMLPurifier

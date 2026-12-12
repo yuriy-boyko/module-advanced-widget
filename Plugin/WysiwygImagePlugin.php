@@ -20,6 +20,8 @@ use Magento\Framework\Serialize\Serializer\Json;
 class WysiwygImagePlugin
 {
     /**
+     * Constructor
+     *
      * @param RequestInterface $request
      * @param Json $json
      */
@@ -30,6 +32,8 @@ class WysiwygImagePlugin
     }
 
     /**
+     * Sends images chosen for a widget field to this module's insert action
+     *
      * @param WysiwygImageContent $subject
      * @param string $result the gallery configuration (JSON)
      * @return string
@@ -41,6 +45,9 @@ class WysiwygImagePlugin
             return $result;
         }
         $setup = $this->json->unserialize($result);
+        if (!is_array($setup)) {
+            return $result;
+        }
         $setup['onInsertUrl'] = $subject->getUrl(
             'advanced_widget/image/chooser',
             [WidgetFieldRequest::PARAM => WidgetFieldRequest::VALUE]
