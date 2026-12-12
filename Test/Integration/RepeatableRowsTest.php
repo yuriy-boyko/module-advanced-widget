@@ -113,7 +113,8 @@ class RepeatableRowsTest extends TestCase
                 return $objectManager->get(FilterProvider::class)->getPageFilter()->filter($directive);
             }
         );
-        $output = json_decode($html, true);
+        // Mage-OS escapes the braces of rendered content as &#123;, which a browser shows as {
+        $output = json_decode(html_entity_decode($html, ENT_QUOTES | ENT_HTML5), true);
         $this->assertIsArray($output, 'the widget output: ' . $html);
 
         return $output;
