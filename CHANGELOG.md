@@ -31,6 +31,12 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   (register them once per table). `mageos_row_modal_edit_<htmlId>` now also passes the row's `data` and `index`: set
   the modal's values there (before it opens), not when the component is called with `isModal`, which happens after the
   modal opened and would overwrite a value entered meanwhile. See the README, "Field types".
+- **Colour picker:** `colorpicker` row fields use Magento's own colour picker (Spectrum, as in Page Builder's colour
+  fields) instead of the bundled JSColor, which is GPLv3. The RequireJS alias `jscolor` and
+  `js/lib/jscolor.min.js` are gone. Colours are stored as CSS `rgb()` / `rgba()` strings (`rgb(30, 136, 229)`,
+  `rgba(0, 0, 0, 0.35)`) instead of always `rgba(30,136,229,1)`; values saved before keep working and keep their
+  transparency when they are saved again. Templates that print the value need no change; code that parses the exact
+  string must accept both forms (with and without spaces, `rgb()` for opaque colours).
 - **Constructors:** `Block\Adminhtml\Renderer\Repeatable` (no request, product repository or JSON serializer;
   `FieldValue` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
   `ViewModel\ProductData` (a `LoggerInterface`) changed; subclasses or

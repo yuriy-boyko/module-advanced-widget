@@ -1,27 +1,72 @@
 /**
- * Colour fields of a rows table (see js/rows.js): a JSColor picker per input, in the table and in the "Edit Row" modal.
+ * Colour fields of a rows table (see js/rows.js): Magento's colour picker (Spectrum, the one of Page Builder's colour
+ * fields) per input, in the table and in the "Edit Row" modal.
+ *
+ * Colours are stored as CSS rgb() / rgba() strings: the rgb format keeps the transparency (a hex format would drop
+ * it), so colours saved by the earlier picker, e.g. rgba(0,0,0,0.35), keep their alpha when they are saved again.
  */
-define(['jquery', 'jscolor'], function ($) {
+define([
+    'jquery',
+    'mage/translate',
+    'Magento_Ui/js/form/element/color-picker-palette',
+    'spectrum',
+    'tinycolor'
+], function ($, $t, palette, spectrum, tinycolor) {
     'use strict';
 
     /**
      * @param {HTMLElement} element
      */
     function initPicker(element) {
-        var picker;
+        var $element = $(element),
+            color;
 
-        if (element.jscolor) {
+        if ($element.data('mageosColorPicker')) {
             return;
         }
-        // a picker writes its colour (the stored one or the field's default) into its input
-        picker = new window.JSColor(element, {
-            value: $(element).attr('value') || $(element).attr('data-default') || '#FFFFFF',
-            format: 'rgba',
-            required: false
+        $element.data('mageosColorPicker', true);
+        // an empty field gets the row field's default colour, as before (the picker itself only writes the input when
+        // a colour is chosen); a stored value stays as it is until it is changed
+        color = $element.val() || $element.attr('data-default') || '#FFFFFF';
+        if (!$element.val()) {
+            $element.val(tinycolor(color).isValid() ? tinycolor(color).toRgbString() : color);
+        }
+        $element.spectrum({
+            color: color,
+            preferredFormat: 'rgb',
+            showAlpha: true,
+            showInput: true,
+            showInitial: false,
+            showPalette: true,
+            showSelectionPalette: true,
+            palette: palette,
+            maxSelectionSize: 8,
+            localStorageKey: 'magento.spectrum',
+            clickoutFiresChange: true,
+            chooseText: $t('Apply'),
+            cancelText: $t('Cancel')
         });
+        // Spectrum replaces the field with its swatch; keep the field visible next to it, like Page Builder's colour
+        // fields, so the colour can also be typed or pasted
+        $element.show();
+        /**
+         * Shows a colour in the picker; 'set' writes it back in the picker's own format, so the value is kept
+         * exactly as given
+         *
+         * @param {String} value
+         */
+        function show(value) {
+            $element.spectrum('set', value);
+            $element.val(value);
+        }
+
         // the value set by the "Edit Row" modal
-        $(element).on('changeValue', function (event) {
-            picker.fromString(event.value);
+        $element.on('changeValue', function (event) {
+            show(event.value);
+        });
+        // a colour typed into the field
+        $element.on('change', function () {
+            show($element.val());
         });
     }
 

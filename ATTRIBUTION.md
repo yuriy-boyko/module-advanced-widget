@@ -1,13 +1,5 @@
-This module is released under the MIT License (see [LICENSE](LICENSE)), except the bundled JSColor library (GPLv3, see
-below). Parts of it were first based on the projects below; their licence information follows.
-
-### JSColor 2.5.2 (bundled, GPLv3)
-
-Project: https://jscolor.com — by Jan Odvarko, East Desire
-
-`view/adminhtml/web/js/lib/jscolor.min.js`, the colour picker of `colorpicker` row fields (admin only), is included
-unchanged. JSColor is licensed under the GNU General Public License v3 for open source use (or a commercial JSColor
-licence): https://www.gnu.org/licenses/gpl-3.0.html. That file stays under the GPLv3; the rest of this module is MIT.
+This module is released under the MIT License (see [LICENSE](LICENSE)). Parts of it were first based on the projects
+below; their licence information follows.
 
 ### dadolun95/magento2-repeatable-widget
 

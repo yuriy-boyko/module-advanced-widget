@@ -216,7 +216,7 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 | `image` | Media gallery browser button | Image path as the media gallery inserts it (resolve with `getImageUrlByPath()`) |
 | `product` | Product chooser grid | Product **ID** — see below |
 | `wysiwyg` | TinyMCE editor in the row modal | HTML string (print with `getRowHtml()`) |
-| `colorpicker` | [JSColor](https://jscolor.com/) picker (rgba format); starting color set via the row's `default` key | CSS color string, e.g. `rgba(255,255,255,1)` |
+| `colorpicker` | Magento's colour picker (Spectrum, as in Page Builder): palette, recent colours, transparency slider; starting color set via the row's `default` key | CSS color string: `rgb(255, 255, 255)`, or `rgba(0, 0, 0, 0.35)` with transparency (values saved by 1.x, e.g. `rgba(255,255,255,1)`, stay valid) |
 
 Notes:
 
@@ -311,8 +311,8 @@ Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed re
 
 ## 📄 License
 
-The MIT License (MIT). Please see [License File](LICENSE) for more information. The bundled colour picker JSColor
-(`view/adminhtml/web/js/lib/jscolor.min.js`) is licensed under the GPLv3 (see [ATTRIBUTION](ATTRIBUTION.md)).
+The MIT License (MIT). Please see [License File](LICENSE) for more information, and [ATTRIBUTION](ATTRIBUTION.md)
+for the projects parts of the module are based on.
 
 ### Attribution
 
