@@ -34,7 +34,19 @@
                     <item name="type" xsi:type="string">products</item>
                     <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/products</item>
                     <item name="template"
-                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/products.phtml</item>
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
+                </item>
+                <item name="categoryFields" xsi:type="array">
+                    <item name="type" xsi:type="string">category</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/category</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
+                </item>
+                <item name="categoriesFields" xsi:type="array">
+                    <item name="type" xsi:type="string">categories</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/categories</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
                 </item>
                 <item name="wysiwygFields" xsi:type="array">
                     <item name="type" xsi:type="string">wysiwyg</item>

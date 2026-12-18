@@ -14,13 +14,19 @@ $htmlName = $block->getData('htmlName');
 $fieldData = $block->getData('fieldData');
 $isModal = $block->getData('isModal');
 $isRequired = isset($fieldData['required']) && $fieldData['required'];
+/** The buttons of the types that use this template (js/field/selection-list.js) */
+$buttonLabels = [
+    'products' => __('Select Products'),
+    'category' => __('Select Category'),
+    'categories' => __('Select Categories'),
+];
 $requiredClass = $isRequired ? 'required-entry _required valid' : '';
 /** The name of the field in the rows of the parameter (mage/template code for the row index) */
 $rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- data.index %>][' . $fieldName . ']';
 ?>
-<div class="admin__products-field">
+<div class="admin__selection-field">
 <button type="button" class="action-default scalable primary">
-    <span><?= $escaper->escapeHtml(__('Select Products'));?></span>
+    <span><?= $escaper->escapeHtml($buttonLabels[$fieldData['type']] ?? ''); ?></span>
 </button>
 <input data-field="<?= /** @noEscape */ $fieldName; ?>"
         <?php if ($isModal): ?>
@@ -36,6 +42,6 @@ $rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- dat
         <?php if ($isRequired): ?>
         aria-invalid="false"
         <?php endif; ?>
-        class="widget-option products-input <?= /* @noEscape */ $requiredClass ?>" />
-<ul class="mageos-products-list"></ul>
+        class="widget-option selection-input <?= /* @noEscape */ $requiredClass ?>" />
+<ul class="mageos-selection-list"></ul>
 </div>

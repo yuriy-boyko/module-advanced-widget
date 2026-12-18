@@ -8,8 +8,8 @@
 @mageos-aw-error__border-color: #f00;
 @mageos-aw-edit__color: #514943;
 @mageos-aw-edit-hover__color: #303030;
-@mageos-aw-products__background: #fff;
-@mageos-aw-products__border-color: #ccc;
+@mageos-aw-selection__background: #fff;
+@mageos-aw-selection__border-color: #ccc;
 
 //
 //  Rows table
@@ -103,10 +103,10 @@
 }
 
 //
-//  Products of a products field
+//  List of a products, category or categories field
 //  _____________________________________________
 
-.mageos-products-list {
+.mageos-selection-list {
     list-style: none;
     margin: 10px 0 0;
     max-height: 290px;
@@ -115,9 +115,8 @@
     padding: 0;
     > li {
         align-items: center;
-        background: @mageos-aw-products__background;
-        border: 1px solid @mageos-aw-products__border-color;
-        cursor: move;
+        background: @mageos-aw-selection__background;
+        border: 1px solid @mageos-aw-selection__border-color;
         display: flex;
         gap: 10px;
         line-height: 1.2;
@@ -125,13 +124,16 @@
         min-width: 200px;
         padding: 3px 10px;
     }
-    .mageos-products-name {
+    &.mageos-selection-sortable > li {
+        cursor: move;
+    }
+    .mageos-selection-name {
         flex: 1;
         small {
             display: block;
         }
     }
-    .mageos-products-remove {
+    .mageos-selection-remove {
         background: none;
         border: 0;
         box-shadow: none;
@@ -156,5 +158,20 @@
             position: absolute;
             width: 1px;
         }
+    }
+}
+
+//
+//  Category tree of a category or categories field
+//  _____________________________________________
+
+.mageos-category-selection {
+    .mageos-category-search {
+        margin: 0 0 15px;
+        max-width: 400px;
+        width: 100%;
+    }
+    .mageos-category-inactive {
+        opacity: .5;
     }
 }

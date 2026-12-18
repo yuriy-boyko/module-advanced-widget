@@ -38,7 +38,7 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   transparency when they are saved again. Templates that print the value need no change; code that parses the exact
   string must accept both forms (with and without spaces, `rgb()` for opaque colours).
 - **Constructors:** `Block\Adminhtml\Renderer\Repeatable` (no request, product repository or JSON serializer;
-  `FieldValue` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
+  `FieldValue` and `CategoryList` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
   `ViewModel\ProductData` (a `LoggerInterface`) changed; subclasses or
   `di.xml` arguments that pass them must follow. `Repeatable::getWysiwygConfig()` returns an array.
 - **Plugins:** `WysiwygImagePlugin::aroundGetImageHtmlDeclaration()` was removed and `aroundGetOnInsertUrl()` is now
@@ -58,6 +58,8 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   kept while filtering and changing page) and add a row for each. Products already in the rows can't be ticked.
 - Row field type `products`: several products in one row, selected in the product grid with checkboxes, reordered by
   dragging. Stored as their ids in order (`12,45,7`); `ViewModel\ProductData::getProductsByIds()` loads them.
+- Row field types `category` and `categories`: one or several categories, selected in the category tree (search by name or
+  ID). Stored as `12` and `12,45,7`; `ViewModel\CategoryData` loads them.
 - `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.
 - Translations: `i18n/en_US.csv` and `i18n/it_IT.csv` (Italian) for the rows table, the Edit Row modal and the image
   and product fields.

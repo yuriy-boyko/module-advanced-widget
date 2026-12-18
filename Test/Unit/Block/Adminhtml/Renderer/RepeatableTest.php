@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MageOS\AdvancedWidget\Test\Unit\Block\Adminhtml\Renderer;
 
 use MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Repeatable;
+use MageOS\AdvancedWidget\Model\CategoryList;
 use MageOS\AdvancedWidget\Model\FieldValue;
 use Magento\Catalog\Helper\Image as ImageHelper;
 use Magento\Catalog\Model\Product;
@@ -43,6 +44,10 @@ class RepeatableTest extends TestCase
         $imageHelper->method('init')->willReturnSelf();
         $imageHelper->method('getUrl')->willReturn('https://shop.test/thumb.jpg');
 
+        // only category 4 exists
+        $categoryList = $this->createStub(CategoryList::class);
+        $categoryList->method('describe')->willReturn([4 => ['name' => 'Bags', 'path' => 'Default Category / Gear']]);
+
         $objectManager = new ObjectManager($this);
         // Magento\Backend\Block\Template falls back to the global object manager for these helpers
         $objectManager->prepareObjectManager([
@@ -53,6 +58,7 @@ class RepeatableTest extends TestCase
             'productCollectionFactory' => $collectionFactory,
             'imageHelper' => $imageHelper,
             'fieldValue' => new FieldValue(new Escaper()),
+            'categoryList' => $categoryList,
         ]);
         $this->assertInstanceOf(Repeatable::class, $renderer);
         // the block takes the escaper from its context, which is mocked
@@ -143,15 +149,39 @@ class RepeatableTest extends TestCase
 
         $this->assertSame('999,1', $values[0]['items']);
         $this->assertSame([
-            ['id' => '999', 'sku' => '', 'name' => 'Product ID 999 not found', 'image' => ''],
+            ['id' => '999', 'name' => 'Product ID 999 not found', 'detail' => '', 'image' => ''],
             [
                 'id' => '1',
-                'sku' => '24-MB04',
                 'name' => 'Strive Shoulder Pack',
+                'detail' => '24-MB04',
                 'image' => 'https://shop.test/thumb.jpg',
             ],
         ], $values[0]['items_items']);
         $this->assertSame([], $values[1]['items_items']);
+    }
+
+    /**
+     * Test category and categories fields give the list of their categories, in order
+     */
+    public function testCategoryFieldsGiveTheListOfTheirCategories(): void
+    {
+        $values = $this->renderer(
+            [['one' => '4', 'many' => '99,4', 'title' => '4']],
+            [
+                'one' => ['label' => 'Category', 'type' => 'category'],
+                'many' => ['label' => 'Categories', 'type' => 'categories'],
+                'title' => ['label' => 'Title', 'type' => 'text'],
+            ]
+        )->getValues();
+
+        $bags = ['id' => '4', 'name' => 'Bags', 'detail' => 'Default Category / Gear', 'image' => ''];
+        $this->assertSame([$bags], $values[0]['one_items']);
+        $this->assertSame(
+            [['id' => '99', 'name' => 'Category ID 99 not found', 'detail' => '', 'image' => ''], $bags],
+            $values[0]['many_items']
+        );
+        $this->assertSame('99,4', $values[0]['many']);
+        $this->assertArrayNotHasKey('title_items', $values[0]);
     }
 
     /**

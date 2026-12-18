@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\Block\Adminhtml\Renderer;
 
+use MageOS\AdvancedWidget\Model\CategoryList;
 use MageOS\AdvancedWidget\Model\FieldValue;
 use MageOS\AdvancedWidget\Model\WidgetFieldRequest;
 use Magento\Backend\Block\Template;
@@ -62,6 +63,7 @@ class Repeatable extends Template implements FormElementRenderer
      * @param ImageHelper $imageHelper
      * @param AssetRepository $assetRepository
      * @param FieldValue $fieldValue
+     * @param CategoryList $categoryList
      * @param array<string,array<string,mixed>> $customFields the custom field types (etc/adminhtml/di.xml)
      * @param array<string,mixed> $data
      */
@@ -71,6 +73,7 @@ class Repeatable extends Template implements FormElementRenderer
         protected ImageHelper $imageHelper,
         protected AssetRepository $assetRepository,
         protected FieldValue $fieldValue,
+        protected CategoryList $categoryList,
         protected array $customFields = [],
         array $data = []
     ) {
@@ -206,8 +209,8 @@ class Repeatable extends Template implements FormElementRenderer
     /**
      * The stored rows, for the form
      *
-     * Values are decoded. Product fields get the name, SKU and image of their product, products fields the list of
-     * their products (`<field>_items`).
+     * Values are decoded. Product fields get the name, SKU and image of their product; products, category and
+     * categories fields the list of what they contain (`<field>_items`).
      *
      * @return array<int|string, array<string, mixed>>
      */
@@ -219,14 +222,24 @@ class Repeatable extends Template implements FormElementRenderer
         }
         $rows = array_filter($rows, 'is_array');
         $products = $this->loadProducts($rows);
+        $categories = $this->loadCategories($rows);
         foreach ($rows as $index => $row) {
             foreach ($row as $key => $value) {
-                if ($this->isProductsField((string)$key)) {
-                    $rows[$index][$key . '_items'] = array_map(
-                        fn (int $id): array => ['id' => (string)$id]
-                            + $this->describeProduct($products[$id] ?? null, $id),
-                        $this->getProductIds($value)
-                    );
+                $type = $this->getFieldType((string)$key);
+                if ($type === 'products') {
+                    $rows[$index][$key . '_items'] = array_map(function (int $id) use ($products): array {
+                        $product = $this->describeProduct($products[$id] ?? null, $id);
+
+                        return $this->listItem($id, $product['name'], $product['sku'], $product['image']);
+                    }, $this->getIds($value));
+                    continue;
+                }
+                if ($type === 'category' || $type === 'categories') {
+                    $rows[$index][$key . '_items'] = array_map(fn (int $id): array => $this->listItem(
+                        $id,
+                        $categories[$id]['name'] ?? (string)__('Category ID %1 not found', (string)$id),
+                        $categories[$id]['path'] ?? ''
+                    ), $this->getIds($value));
                     continue;
                 }
                 if (!$this->isProductField((string)$key) || $value === '' || $value === null) {
@@ -263,12 +276,47 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * The product ids of a products field ("12,45,7")
+     * An entry of the list of a products, category or categories field (js/field/selection-list.js)
+     *
+     * @param int $id
+     * @param string $name
+     * @param string $detail
+     * @param string $image
+     * @return array{id: string, name: string, detail: string, image: string}
+     */
+    private function listItem(int $id, string $name, string $detail, string $image = ''): array
+    {
+        return ['id' => (string)$id, 'name' => $name, 'detail' => $detail, 'image' => $image];
+    }
+
+    /**
+     * The name and path of the categories of all category and categories fields of the rows
+     *
+     * @param array<int|string,array<string,mixed>> $rows
+     * @return array<int, array{name: string, path: string}> by id
+     */
+    private function loadCategories(array $rows): array
+    {
+        $ids = [];
+        foreach ($rows as $row) {
+            foreach ($row as $key => $value) {
+                if (in_array($this->getFieldType((string)$key), ['category', 'categories'], true)) {
+                    $ids[] = $this->getIds($value);
+                }
+            }
+        }
+        $ids = array_values(array_unique(array_merge([], ...$ids)));
+
+        return $ids === [] ? [] : $this->categoryList->describe($ids);
+    }
+
+    /**
+     * The ids of a products, category or categories field ("12,45,7")
      *
      * @param mixed $value
      * @return list<int>
      */
-    private function getProductIds(mixed $value): array
+    private function getIds(mixed $value): array
     {
         $ids = is_scalar($value) ? array_map('intval', explode(',', (string)$value)) : [];
 
@@ -287,7 +335,7 @@ class Repeatable extends Template implements FormElementRenderer
         foreach ($rows as $row) {
             foreach ($row as $key => $value) {
                 $rowIds = match (true) {
-                    $this->isProductsField((string)$key) => $this->getProductIds($value),
+                    $this->getFieldType((string)$key) === 'products' => $this->getIds($value),
                     $this->isProductField((string)$key) && is_scalar($value) && (int)$value > 0 => [(int)$value],
                     default => [],
                 };
@@ -334,16 +382,17 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * Whether a row key is declared with type "products" (several product ids)
+     * The type the row class declares for a field
      *
      * @param string $key
-     * @return bool
+     * @return string|null
      */
-    private function isProductsField(string $key): bool
+    private function getFieldType(string $key): ?string
     {
         $fields = $this->getRows();
+        $type = is_array($fields) ? ($fields[$key]['type'] ?? null) : null;
 
-        return is_array($fields) && ($fields[$key]['type'] ?? null) === 'products';
+        return is_string($type) ? $type : null;
     }
 
     /**
@@ -572,6 +621,7 @@ class Repeatable extends Template implements FormElementRenderer
                 'advanced_widget/product_widget/chooser',
                 ['uniq_id' => 'mageos_product_selection_' . $uniqId, 'use_massaction' => 1]
             ),
+            'categoryTreeUrl' => $this->getUrl('advanced_widget/category_widget/tree'),
             'rows' => array_values($this->getValues()),
             'uploadImageUrl' => $this->getUploadButtonOnClickActionUrl(),
             'mediaUrl' => $this->getMediaUrl(),

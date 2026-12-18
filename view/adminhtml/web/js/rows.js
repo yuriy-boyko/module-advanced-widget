@@ -137,6 +137,7 @@ define([
             uploadImageUrl: config.uploadImageUrl,
             mediaUrl: config.mediaUrl,
             productGridUrl: config.productGridUrl,
+            categoryTreeUrl: config.categoryTreeUrl,
             wysiwygConfig: config.wysiwygConfig,
             // index of the next row: never reused, a deleted row's fields are gone but other rows keep their index
             nextIndex: 0,
