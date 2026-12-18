@@ -1,0 +1,41 @@
+<?php
+declare(strict_types=1);
+
+use Magento\Backend\Block\Template;
+use Magento\Framework\Escaper;
+
+/** @var Template $block */
+/** @var Escaper $escaper */
+
+$fieldName = $block->getData('fieldName');
+$parameterName = $block->getData('parameterName');
+$htmlId = $block->getData('htmlId');
+$htmlName = $block->getData('htmlName');
+$fieldData = $block->getData('fieldData');
+$isModal = $block->getData('isModal');
+$isRequired = isset($fieldData['required']) && $fieldData['required'];
+$requiredClass = $isRequired ? 'required-entry _required valid' : '';
+/** The name of the field in the rows of the parameter (mage/template code for the row index) */
+$rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- data.index %>][' . $fieldName . ']';
+?>
+<div class="admin__products-field">
+<button type="button" class="action-default scalable primary">
+    <span><?= $escaper->escapeHtml(__('Select Products'));?></span>
+</button>
+<input data-field="<?= /** @noEscape */ $fieldName; ?>"
+        <?php if ($isModal): ?>
+        id="edit_<?= /** @noEscape */ "{$fieldName}_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
+        data-name="<?= /* @noEscape */ $rowName ?>"
+        <?php else: ?>
+        id="<?= /** @noEscape */ "{$fieldName}_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
+        <?php endif; ?>
+        data-type="<?= /** @noEscape */ $fieldData['type'] ?>"
+        name="<?= /** @noEscape */ $htmlName; ?>[<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
+        type="hidden"
+        value="<%- data.<?= /** @noEscape */ $fieldName; ?> %>"
+        <?php if ($isRequired): ?>
+        aria-invalid="false"
+        <?php endif; ?>
+        class="widget-option products-input <?= /* @noEscape */ $requiredClass ?>" />
+<ul class="mageos-products-list"></ul>
+</div>

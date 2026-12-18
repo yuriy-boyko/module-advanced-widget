@@ -12,6 +12,7 @@ use Magento\Catalog\Model\ResourceModel\Product;
 use Magento\Catalog\Model\ResourceModel\Product\Collection as ProductCollection;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
 use Magento\Framework\Data\Form\Element\AbstractElement;
+use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Store\Model\StoreManagerInterface;
@@ -141,7 +142,7 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
     }
 
     /**
-     * Adds the thumbnail column before the columns of Magento's product chooser
+     * Adds the thumbnail column before the columns of Magento's product chooser (after its checkboxes, if it has them)
      *
      * @return Extended
      * @throws \Exception
@@ -161,7 +162,28 @@ class Chooser extends \Magento\Catalog\Block\Adminhtml\Product\Widget\Chooser
             ]
         );
 
+        if ($this->getUseMassaction()) {
+            $this->addColumnsOrder('chooser_thumbnail', 'in_products');
+        }
+
         return parent::_prepareColumns();
+    }
+
+    /**
+     * Adds a column, without a filter for the checkboxes: only the browser knows them (js/product-selection.js)
+     *
+     * @param string $columnId
+     * @param array<string,mixed>|DataObject $column
+     * @return $this
+     * @throws \Exception
+     */
+    public function addColumn($columnId, $column)
+    {
+        if ($columnId === 'in_products' && is_array($column)) {
+            $column['filter'] = false;
+        }
+
+        return parent::addColumn($columnId, $column);
     }
 
     /**

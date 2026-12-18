@@ -58,6 +58,32 @@ class ProductDataTest extends TestCase
     }
 
     /**
+     * Test the products of a products field keep their order, without missing, repeated and invalid ids
+     */
+    public function testProductsByIdsKeepTheirOrderWithoutMissingOnes(): void
+    {
+        $repository = $this->createMock(ProductRepositoryInterface::class);
+        $repository->method('getById')->willReturnCallback(function (int $id): Product {
+            if ($id === 9) {
+                throw new NoSuchEntityException(__('no product'));
+            }
+            $product = $this->getMockBuilder(Product::class)->disableOriginalConstructor()->onlyMethods([])->getMock();
+
+            return $product->setData('entity_id', $id);
+        });
+        $data = new ProductData(
+            $repository,
+            $this->createStub(ImageHelper::class),
+            $this->createStub(LoggerInterface::class)
+        );
+
+        $ids = array_map(static fn ($product) => $product->getId(), $data->getProductsByIds('7, 9,3,7,x,', []));
+
+        $this->assertSame([7, 3], $ids);
+        $this->assertSame([], $data->getProductsByIds(''));
+    }
+
+    /**
      * Test an image that cannot be built is left empty and logged
      */
     public function testAnImageThatCannotBeBuiltIsLeftEmptyAndLogged(): void

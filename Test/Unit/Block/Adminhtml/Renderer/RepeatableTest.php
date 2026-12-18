@@ -129,6 +129,32 @@ class RepeatableTest extends TestCase
     }
 
     /**
+     * Test a products field gives the list of its products, in order, and keeps the stored ids
+     */
+    public function testProductsFieldGivesTheListOfItsProducts(): void
+    {
+        $values = $this->renderer(
+            [['items' => '999,1', 'title' => 'row'], ['items' => '', 'title' => 'empty']],
+            [
+                'items' => ['label' => 'Products', 'type' => 'products'],
+                'title' => ['label' => 'Title', 'type' => 'text'],
+            ]
+        )->getValues();
+
+        $this->assertSame('999,1', $values[0]['items']);
+        $this->assertSame([
+            ['id' => '999', 'sku' => '', 'name' => 'Product ID 999 not found', 'image' => ''],
+            [
+                'id' => '1',
+                'sku' => '24-MB04',
+                'name' => 'Strive Shoulder Pack',
+                'image' => 'https://shop.test/thumb.jpg',
+            ],
+        ], $values[0]['items_items']);
+        $this->assertSame([], $values[1]['items_items']);
+    }
+
+    /**
      * Test declared product field whose product was deleted keeps the row
      */
     public function testDeclaredProductFieldWhoseProductWasDeletedKeepsTheRow(): void

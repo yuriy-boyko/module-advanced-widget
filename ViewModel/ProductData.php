@@ -12,7 +12,7 @@ use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * The product of a `product` row field, with ready image URLs
+ * The product of a `product` row field or the products of a `products` row field, with ready image URLs
  */
 class ProductData implements ArgumentInterface
 {
@@ -84,5 +84,27 @@ class ProductData implements ArgumentInterface
         }
 
         return $product;
+    }
+
+    /**
+     * The products of a `products` row field, in the stored order and without the ones that don't exist any more
+     *
+     * Like getProductById(), it also gives disabled products and those not visible in the catalog.
+     *
+     * @param string $ids the stored value, e.g. "12,45,7"
+     * @param string[]|null $images the keys of IMAGES to set (each one resizes an image); null sets all of them
+     * @return list<ProductInterface>
+     */
+    public function getProductsByIds(string $ids, ?array $images = null): array
+    {
+        $products = [];
+        foreach (array_unique(array_map('intval', explode(',', $ids))) as $id) {
+            $product = $id > 0 ? $this->getProductById($id, $images) : null;
+            if ($product !== null) {
+                $products[] = $product;
+            }
+        }
+
+        return $products;
     }
 }

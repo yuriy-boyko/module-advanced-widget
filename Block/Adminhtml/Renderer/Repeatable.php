@@ -114,6 +114,40 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
+     * "Add Products", for rows with a product field (js/product-selection.js: pick several products, one row each)
+     *
+     * @return string
+     * @throws LocalizedException
+     */
+    public function getAddProductsButtonHtml(): string
+    {
+        if ($this->getFirstProductField() === null) {
+            return '';
+        }
+
+        return $this->getLayout()->createBlock(Button::class)
+            ->setData(['label' => __('Add Products'), 'class' => 'mageos-rows-add-products'])
+            ->setName('add_products_button')
+            ->toHtml();
+    }
+
+    /**
+     * The row field "Add Products" fills: the first one declared with type "product"
+     *
+     * @return string|null
+     */
+    private function getFirstProductField(): ?string
+    {
+        foreach ($this->getRows() ?: [] as $fieldName => $rowData) {
+            if (($rowData['type'] ?? null) === 'product') {
+                return (string)$fieldName;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The media gallery for an image field of a row (`__target_element_id__`: the id of the field's input)
      *
      * @return string
@@ -170,7 +204,10 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * The stored rows, for the form: values decoded, product fields with the name, SKU and image of their product
+     * The stored rows, for the form
+     *
+     * Values are decoded. Product fields get the name, SKU and image of their product, products fields the list of
+     * their products (`<field>_items`).
      *
      * @return array<int|string, array<string, mixed>>
      */
@@ -184,18 +221,21 @@ class Repeatable extends Template implements FormElementRenderer
         $products = $this->loadProducts($rows);
         foreach ($rows as $index => $row) {
             foreach ($row as $key => $value) {
+                if ($this->isProductsField((string)$key)) {
+                    $rows[$index][$key . '_items'] = array_map(
+                        fn (int $id): array => ['id' => (string)$id]
+                            + $this->describeProduct($products[$id] ?? null, $id),
+                        $this->getProductIds($value)
+                    );
+                    continue;
+                }
                 if (!$this->isProductField((string)$key) || $value === '' || $value === null) {
                     continue;
                 }
-                $product = $products[(int)$value] ?? null;
                 // a deleted product keeps the row (and the stored id)
-                $rows[$index][$key . '_sku'] = $product ? (string)$product->getSku() : '';
-                $rows[$index][$key . '_name'] = $product
-                    ? (string)$product->getName()
-                    : (string)__('Product ID %1 not found', (string)$value);
-                $rows[$index][$key . '_image'] = $product
-                    ? (string)$this->imageHelper->init($product, 'product_listing_thumbnail')->getUrl()
-                    : '';
+                foreach ($this->describeProduct($products[(int)$value] ?? null, $value) as $name => $text) {
+                    $rows[$index][$key . '_' . $name] = $text;
+                }
             }
         }
 
@@ -203,7 +243,40 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * The products of all product fields of the rows, in one query
+     * What the rows table shows of a product
+     *
+     * @param Product|null $product null when it was deleted
+     * @param mixed $id
+     * @return array{sku: string, name: string, image: string}
+     */
+    private function describeProduct(?Product $product, mixed $id): array
+    {
+        if ($product === null) {
+            return ['sku' => '', 'name' => (string)__('Product ID %1 not found', (string)$id), 'image' => ''];
+        }
+
+        return [
+            'sku' => (string)$product->getSku(),
+            'name' => (string)$product->getName(),
+            'image' => (string)$this->imageHelper->init($product, 'product_listing_thumbnail')->getUrl(),
+        ];
+    }
+
+    /**
+     * The product ids of a products field ("12,45,7")
+     *
+     * @param mixed $value
+     * @return list<int>
+     */
+    private function getProductIds(mixed $value): array
+    {
+        $ids = is_scalar($value) ? array_map('intval', explode(',', (string)$value)) : [];
+
+        return array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
+    }
+
+    /**
+     * The products of all product and products fields of the rows, in one query
      *
      * @param array<int|string,array<string,mixed>> $rows
      * @return array<int, Product> by id
@@ -213,8 +286,13 @@ class Repeatable extends Template implements FormElementRenderer
         $ids = [];
         foreach ($rows as $row) {
             foreach ($row as $key => $value) {
-                if ($this->isProductField((string)$key) && is_scalar($value) && (int)$value > 0) {
-                    $ids[(int)$value] = (int)$value;
+                $rowIds = match (true) {
+                    $this->isProductsField((string)$key) => $this->getProductIds($value),
+                    $this->isProductField((string)$key) && is_scalar($value) && (int)$value > 0 => [(int)$value],
+                    default => [],
+                };
+                foreach ($rowIds as $id) {
+                    $ids[$id] = $id;
                 }
             }
         }
@@ -253,6 +331,19 @@ class Repeatable extends Template implements FormElementRenderer
 
         return str_starts_with($key, 'product')
             && !preg_match('/_(sku|name|image)$/', $key);
+    }
+
+    /**
+     * Whether a row key is declared with type "products" (several product ids)
+     *
+     * @param string $key
+     * @return bool
+     */
+    private function isProductsField(string $key): bool
+    {
+        $fields = $this->getRows();
+
+        return is_array($fields) && ($fields[$key]['type'] ?? null) === 'products';
     }
 
     /**
@@ -476,6 +567,11 @@ class Repeatable extends Template implements FormElementRenderer
             'editTemplate' => $this->getRepeaterEditModalTemplate($element, $rows, $parameterName),
             'emptyRow' => $emptyRow,
             'components' => $components,
+            'addProductsField' => $this->getFirstProductField(),
+            'productGridUrl' => $this->getUrl(
+                'advanced_widget/product_widget/chooser',
+                ['uniq_id' => 'mageos_product_selection_' . $uniqId, 'use_massaction' => 1]
+            ),
             'rows' => array_values($this->getValues()),
             'uploadImageUrl' => $this->getUploadButtonOnClickActionUrl(),
             'mediaUrl' => $this->getMediaUrl(),

@@ -30,6 +30,12 @@
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/product.phtml</item>
                 </item>
+                <item name="productsFields" xsi:type="array">
+                    <item name="type" xsi:type="string">products</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/products</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/products.phtml</item>
+                </item>
                 <item name="wysiwygFields" xsi:type="array">
                     <item name="type" xsi:type="string">wysiwyg</item>
                     <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/wysiwyg</item>

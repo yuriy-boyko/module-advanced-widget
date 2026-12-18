@@ -54,6 +54,10 @@ A major version: widget templates and code built on 1.x may need changes (see "U
 - The CSS class `repeater-column__content` of the rows table is now `repeater-column-content`.
 ### Added
 - Frontend helpers in `Block\Widgets\AbstractColumns` for text and HTML parameters: `getText()`, `getTextWithBreaks()`, `getHtml()` (sanitized with HTMLPurifier against a configurable allow-list), and `getRowText()` / `getRowHtml()` for row values. They remove the HTML escaping a value can arrive with (the Page Builder "CMS Widget" element escapes parameters, and Page Builder escapes the stored directive again), so HTML from WYSIWYG fields renders as HTML.
+- "Add Products" below a rows table with a `product` field: tick several products in the product grid (the selection is
+  kept while filtering and changing page) and add a row for each. Products already in the rows can't be ticked.
+- Row field type `products`: several products in one row, selected in the product grid with checkboxes, reordered by
+  dragging. Stored as their ids in order (`12,45,7`); `ViewModel\ProductData::getProductsByIds()` loads them.
 - `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.
 - Translations: `i18n/en_US.csv` and `i18n/it_IT.csv` (Italian) for the rows table, the Edit Row modal and the image
   and product fields.

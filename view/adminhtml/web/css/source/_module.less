@@ -8,6 +8,8 @@
 @mageos-aw-error__border-color: #f00;
 @mageos-aw-edit__color: #514943;
 @mageos-aw-edit-hover__color: #303030;
+@mageos-aw-products__background: #fff;
+@mageos-aw-products__border-color: #ccc;
 
 //
 //  Rows table
@@ -97,5 +99,62 @@
     &:hover,
     &:focus {
         color: @mageos-aw-edit-hover__color;
+    }
+}
+
+//
+//  Products of a products field
+//  _____________________________________________
+
+.mageos-products-list {
+    list-style: none;
+    margin: 10px 0 0;
+    max-height: 290px;
+    max-width: 400px;
+    overflow-y: auto;
+    padding: 0;
+    > li {
+        align-items: center;
+        background: @mageos-aw-products__background;
+        border: 1px solid @mageos-aw-products__border-color;
+        cursor: move;
+        display: flex;
+        gap: 10px;
+        line-height: 1.2;
+        margin: 0 0 3px;
+        min-width: 200px;
+        padding: 3px 10px;
+    }
+    .mageos-products-name {
+        flex: 1;
+        small {
+            display: block;
+        }
+    }
+    .mageos-products-remove {
+        background: none;
+        border: 0;
+        box-shadow: none;
+        color: @mageos-aw-edit__color;
+        cursor: pointer;
+        padding: 5px;
+        &:before {
+            content: '\e630';
+            font-family: 'Admin Icons';
+            font-size: 1.6rem;
+            line-height: 1;
+        }
+        &:hover,
+        &:focus {
+            background: none;
+            color: @mageos-aw-edit-hover__color;
+        }
+        > span {
+            clip: rect(0, 0, 0, 0);
+            height: 1px;
+            overflow: hidden;
+            position: absolute;
+            width: 1px;
+        }
     }
 }

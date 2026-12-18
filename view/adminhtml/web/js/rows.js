@@ -18,13 +18,14 @@ define([
     'mage/template',
     'mage/translate',
     'require',
+    'MageOS_AdvancedWidget/js/product-selection',
     'Magento_Ui/js/modal/modal',
     'jquery-ui-modules/sortable',
     'mage/validation',
     'prototype',
     'mage/adminhtml/form',
     'mage/adminhtml/browser'
-], function ($, mageTemplate, $t, require) {
+], function ($, mageTemplate, $t, require, productSelection) {
     'use strict';
 
     /**
@@ -60,6 +61,34 @@ define([
          */
         function rowInput(name, index, field) {
             return $('[name="parameters[' + name + '][' + index + '][' + field + ']"]');
+        }
+
+        /**
+         * @returns {Array} ids of the products in the field "Add Products" fills
+         */
+        function productIds() {
+            return $container.find('input[data-field="' + config.addProductsField + '"]').map(function () {
+                return $(this).val() || null;
+            }).get();
+        }
+
+        /**
+         * Adds a row for each product ticked in "Add Products"
+         *
+         * @param {Array} products {id, sku, name, image} of each product
+         */
+        function addProductRows(products) {
+            var field = config.addProductsField;
+
+            products.forEach(function (product) {
+                var values = {};
+
+                values[field] = product.id;
+                values[field + '_sku'] = product.sku;
+                values[field + '_name'] = product.name;
+                values[field + '_image'] = product.image;
+                control.addItem(values);
+            });
         }
 
         /**
@@ -107,6 +136,7 @@ define([
         control = {
             uploadImageUrl: config.uploadImageUrl,
             mediaUrl: config.mediaUrl,
+            productGridUrl: config.productGridUrl,
             wysiwygConfig: config.wysiwygConfig,
             // index of the next row: never reused, a deleted row's fields are gone but other rows keep their index
             nextIndex: 0,
@@ -213,9 +243,18 @@ define([
             config.rows.forEach(function (row) {
                 control.addItem(row);
             });
-            $field.find('.col-actions-add button').on('click', function () {
+            $field.find('.col-actions-add button').not('.mageos-rows-add-products').on('click', function () {
                 return control.addItem();
             });
+            if (config.addProductsField) {
+                $field.find('.mageos-rows-add-products').on('click', productSelection({
+                    url: config.productGridUrl,
+                    title: $t('Add Products'),
+                    buttonLabel: $t('Add selected (%1)'),
+                    existingIds: productIds,
+                    apply: addProductRows
+                }));
+            }
         });
 
         return control;

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\Test\Integration;
 
+use MageOS\AdvancedWidget\Block\Adminhtml\Product\Widget\Chooser;
+use MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Repeatable;
 use MageOS\AdvancedWidget\Model\RepeatableValueEncoder;
 use MageOS\AdvancedWidget\Test\Integration\Fixture\SlideRows;
 use Magento\Catalog\Api\Data\ProductInterface;
@@ -59,6 +61,45 @@ class RowsFieldTest extends TestCase
 
         $this->assertStringContainsString('repeatable_widget_', $html);
         $this->assertStringContainsString('could not be read and are shown empty', $html);
+    }
+
+    /**
+     * Test "Add Products" is offered for rows with a product field only
+     */
+    public function testAddProductsIsOfferedForRowsWithAProductFieldOnly(): void
+    {
+        $this->assertStringContainsString('mageos-rows-add-products', $this->element('')->toHtml());
+
+        $layout = Bootstrap::getObjectManager()->get(LayoutInterface::class);
+        $renderer = $layout->createBlock(Repeatable::class);
+        $this->assertInstanceOf(Repeatable::class, $renderer);
+        $renderer->setRows(['title' => ['label' => 'Title', 'type' => 'text']]);
+
+        $this->assertSame('', $renderer->getAddProductsButtonHtml());
+    }
+
+    /**
+     * Test the grid of "Add Products" starts with a checkbox for each product, the grid for one product has none
+     */
+    #[DataFixture(ProductFixture::class, ['sku' => 'mageos-aw-grid'])]
+    public function testTheGridOfAddProductsHasCheckboxes(): void
+    {
+        $layout = Bootstrap::getObjectManager()->get(LayoutInterface::class);
+        $grid = $layout->createBlock(Chooser::class, '', ['data' => ['id' => 'many', 'use_massaction' => '1']]);
+        $this->assertInstanceOf(Chooser::class, $grid);
+        $html = $grid->toHtml();
+
+        $this->assertSame(
+            ['in_products', 'chooser_thumbnail', 'entity_id', 'chooser_sku', 'chooser_name'],
+            array_keys($grid->getColumns())
+        );
+        $this->assertStringContainsString('mageos-aw-grid', $html);
+        $this->assertMatchesRegularExpression('/<input type="checkbox" name="in_products" value="\d+"/', $html);
+
+        $this->assertStringNotContainsString('<select name="in_products"', $html, 'no filter for the checkboxes');
+
+        $single = $layout->createBlock(Chooser::class, '', ['data' => ['id' => 'one']])->toHtml();
+        $this->assertStringNotContainsString('name="in_products"', $single);
     }
 
     /**
