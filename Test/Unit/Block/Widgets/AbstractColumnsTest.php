@@ -114,6 +114,29 @@ class AbstractColumnsTest extends TestCase
     }
 
     /**
+     * The linked rows come in the order of the field; deleted rows, rows without an id and repeated ids are left out
+     */
+    public function testLinkedRows(): void
+    {
+        $red = ['_id' => 'r1a', 'title' => 'Red'];
+        $blue = ['_id' => 'r2b', 'title' => 'Blue'];
+        $block = $this->block([
+            'colors' => $this->encoder->encode([$red, ['title' => 'Saved before ids'], ['_id' => ''], $blue]),
+            'sizes' => [['_id' => 'r1a', 'title' => 'Small']],
+        ]);
+
+        $this->assertSame([$blue, $red], $block->getLinkedRows('colors', 'r2b, r9z,r1a,r2b'));
+        $this->assertSame('Small', $block->getLinkedRows('sizes', 'r1a')[0]['title']);
+        foreach (['', null, ',', '0', []] as $empty) {
+            $this->assertSame([], $block->getLinkedRows('colors', $empty));
+        }
+        $this->assertSame([], $block->getLinkedRows('no_such_parameter', 'r1a'));
+
+        $block->setData('colors', [['_id' => 'r1a', 'title' => 'Dark red']]);
+        $this->assertSame('Dark red', $block->getLinkedRows('colors', 'r1a')[0]['title']);
+    }
+
+    /**
      * Test undecodable rows are logged and give no rows
      */
     public function testUndecodableRowsAreLoggedAndGiveNoRows(): void

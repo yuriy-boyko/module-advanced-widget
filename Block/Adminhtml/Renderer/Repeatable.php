@@ -588,7 +588,8 @@ class Repeatable extends Template implements FormElementRenderer
         $element = $this->getElement();
         $rows = $this->getRows() ?: [];
         $parameterName = $this->getParameterName();
-        $emptyRow = [];
+        // every row has an id, given by js/rows.js when the row is new
+        $emptyRow = ['_id' => ''];
         $components = [];
         foreach ($rows as $fieldName => $rowData) {
             $emptyRow[(string)$fieldName] = '';

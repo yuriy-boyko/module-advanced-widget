@@ -28,6 +28,11 @@ class AbstractColumns extends Template implements BlockInterface
     protected RepeatableValueEncoder $repeatableValueEncoder;
 
     /**
+     * @var array<string, array{value: mixed, rows: array<string, array<string, mixed>>}> see getLinkedRows()
+     */
+    private array $rowsById = [];
+
+    /**
      * Constructor
      *
      * @param Conditions $conditionsHelper not used any more; kept for widgets that call this constructor
@@ -78,6 +83,35 @@ class AbstractColumns extends Template implements BlockInterface
         }
         // a list in the order of the admin table (rows moved there keep their original index as key)
         return array_values($rows);
+    }
+
+    /**
+     * The rows a `row` or `rows` field links to
+     *
+     * @param string $source the repeatable parameter with the linked rows (the field's `source`)
+     * @param mixed $ids the value of the field: row ids in order, e.g. "r3f9a1c2b5d,r77d0e41a02"
+     * @return list<array<string, mixed>> rows as of getRepeatableField(), in the stored order, without deleted ones
+     */
+    public function getLinkedRows(string $source, mixed $ids): array
+    {
+        $value = $this->getData($source);
+        if (!isset($this->rowsById[$source]) || $this->rowsById[$source]['value'] !== $value) {
+            $this->rowsById[$source] = ['value' => $value, 'rows' => []];
+            foreach ($this->getRepeatableField($source) as $row) {
+                // rows last saved before rows had an id have none
+                if (($row['_id'] ?? '') !== '') {
+                    $this->rowsById[$source]['rows'][$row['_id']] = $row;
+                }
+            }
+        }
+        $rows = [];
+        foreach (array_unique(array_map('trim', explode(',', is_scalar($ids) ? (string)$ids : ''))) as $id) {
+            if (isset($this->rowsById[$source]['rows'][$id])) {
+                $rows[] = $this->rowsById[$source]['rows'][$id];
+            }
+        }
+
+        return $rows;
     }
 
     /**

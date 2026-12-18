@@ -7,6 +7,12 @@
  * (isModal false) and every time the "Edit Row" modal opens (isModal true, after the modal's form is rendered). `control`
  * is the object below; `control[<customFieldName>]` lists the names of the row fields of that type.
  *
+ * Every row has an id that never changes (`_id`, saved with the row), so other rows can link to it (js/field/linked-rows.js).
+ * `data-id` is the index of the row in this form only.
+ *
+ * The event `mageosRowsChange` is triggered on the table body when a row was added, changed in the modal or deleted
+ * ({deleted: its id}).
+ *
  * Events on window, for custom field components:
  * - `mageos_row_modal_edit_<htmlId>` {modal, data, index}: the modal's form is rendered (before it opens), with the
  *   row's values
@@ -39,6 +45,15 @@ define([
     }
 
     /**
+     * @returns {String} a new row id, e.g. "r3f9a1c2b5d" (starts with a letter: also usable as an HTML id)
+     */
+    function createRowId() {
+        return 'r' + Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(5)), function (byte) {
+            return ('0' + byte.toString(16)).slice(-2);
+        }).join('');
+    }
+
+    /**
      * @param {Object} config see Repeatable::getRowsConfig()
      */
     return function (config) {
@@ -61,6 +76,18 @@ define([
          */
         function rowInput(name, index, field) {
             return $('[name="parameters[' + name + '][' + index + '][' + field + ']"]');
+        }
+
+        /**
+         * @param {String} [id] the stored id of the row
+         * @returns {String} the id, or a new one for a new row, a row saved without id, or an id used by another row
+         */
+        function rowId(id) {
+            var isFree = /^[\w-]+$/.test(id || '') && !$container.find('input[data-field="_id"]').filter(function () {
+                return $(this).val() === id;
+            }).length;
+
+            return isFree ? id : createRowId();
         }
 
         /**
@@ -148,9 +175,11 @@ define([
             addItem: function (values) {
                 var data = $.extend({}, config.emptyRow, values || {}, {index: this.nextIndex});
 
+                data._id = rowId(data._id);
                 $container.append(rowTemplate({data: data}));
                 callComponents(data, data.index, false, null);
                 this.nextIndex++;
+                $container.trigger('mageosRowsChange');
 
                 return false;
             },
@@ -209,13 +238,17 @@ define([
                     $input.trigger({type: 'changeValue', value: value});
                 });
                 $(window).trigger('mageos_row_modal_update_customfields_' + htmlId, {detail: values});
+                $container.trigger('mageosRowsChange');
             },
 
             /**
              * @param {jQuery} $row
              */
             deleteItem: function ($row) {
+                var id = $row.find('input[data-field="_id"]').val();
+
                 $row.remove();
+                $container.trigger('mageosRowsChange', {deleted: id});
 
                 return false;
             }

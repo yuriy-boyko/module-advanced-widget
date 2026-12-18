@@ -20,13 +20,15 @@ $buttonLabels = [
     'category' => __('Select Category'),
     'categories' => __('Select Categories'),
 ];
+$isLink = in_array($fieldData['type'], ['row', 'rows'], true);
+$buttonLabel = $isLink ? __('Select %1', __($fieldData['label'])) : $buttonLabels[$fieldData['type']] ?? '';
 $requiredClass = $isRequired ? 'required-entry _required valid' : '';
 /** The name of the field in the rows of the parameter (mage/template code for the row index) */
 $rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- data.index %>][' . $fieldName . ']';
 ?>
 <div class="admin__selection-field">
 <button type="button" class="action-default scalable primary">
-    <span><?= $escaper->escapeHtml($buttonLabels[$fieldData['type']] ?? ''); ?></span>
+    <span><?= $escaper->escapeHtml($buttonLabel); ?></span>
 </button>
 <input data-field="<?= /** @noEscape */ $fieldName; ?>"
         <?php if ($isModal): ?>
@@ -37,6 +39,11 @@ $rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- dat
         <?php endif; ?>
         data-type="<?= /** @noEscape */ $fieldData['type'] ?>"
         name="<?= /** @noEscape */ $htmlName; ?>[<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
+        <?php if ($isLink): ?>
+        data-button-label="<?= $escaper->escapeHtmlAttr($buttonLabel) ?>"
+        data-source="<?= $escaper->escapeHtmlAttr($fieldData['source'] ?? '') ?>"
+        data-source-label="<?= $escaper->escapeHtmlAttr($fieldData['source_label'] ?? '') ?>"
+        <?php endif; ?>
         type="hidden"
         value="<%- data.<?= /** @noEscape */ $fieldName; ?> %>"
         <?php if ($isRequired): ?>

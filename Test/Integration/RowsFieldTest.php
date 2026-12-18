@@ -79,6 +79,29 @@ class RowsFieldTest extends TestCase
     }
 
     /**
+     * Test a field that links to other rows names their table, and every row has an input for its id
+     */
+    public function testLinkedRowsFieldsNameTheirSource(): void
+    {
+        $element = $this->element('');
+        $renderer = $element->getRenderer();
+        $this->assertInstanceOf(Repeatable::class, $renderer);
+        $renderer->setRows(['colors' => [
+            'label' => 'Colors', 'type' => 'rows', 'source' => 'filter1', 'source_label' => 'title',
+        ]]);
+        $html = $element->toHtml();
+
+        $this->assertStringContainsString('data-rows-parameter="slides"', $html);
+        $config = $renderer->getRowsConfig('test');
+        $components = array_column($config['components'], 'fields', 'component');
+        $this->assertSame(['colors'], $components['MageOS_AdvancedWidget/js/field/rows']);
+        $template = $config['rowTemplate'];
+        foreach (['data-source="filter1"', 'data-source-label="title"', 'Select Colors', '[_id]'] as $expected) {
+            $this->assertStringContainsString($expected, $template);
+        }
+    }
+
+    /**
      * Test the grid of "Add Products" starts with a checkbox for each product, the grid for one product has none
      */
     #[DataFixture(ProductFixture::class, ['sku' => 'mageos-aw-grid'])]

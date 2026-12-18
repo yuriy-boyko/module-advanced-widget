@@ -35,7 +35,8 @@ $config = $block->getRowsConfig($id);
                 <th><?= $escaper->escapeHtml(__('Action')) ?></th>
             </tr>
             </thead>
-            <tbody id="<?= $escaper->escapeHtmlAttr($htmlId) ?>_container"></tbody>
+            <tbody id="<?= $escaper->escapeHtmlAttr($htmlId) ?>_container"
+                   data-rows-parameter="<?= $escaper->escapeHtmlAttr($block->getParameterName()) ?>"></tbody>
             <tfoot>
             <tr>
                 <td class="col-actions-add" colspan="<?= count($tableFields) + 2 ?>">

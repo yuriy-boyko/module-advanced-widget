@@ -60,6 +60,9 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   dragging. Stored as their ids in order (`12,45,7`); `ViewModel\ProductData::getProductsByIds()` loads them.
 - Row field types `category` and `categories`: one or several categories, selected in the category tree (search by name or
   ID). Stored as `12` and `12,45,7`; `ViewModel\CategoryData` loads them.
+- Row field types `row` and `rows`: links to one or several rows of another repeatable parameter of the widget (items that
+  belong to filter values, for example). `AbstractColumns::getLinkedRows()` gives the linked rows. For this, every row now
+  has an ID that doesn't change, in `_id`; rows saved before get it the next time the widget is edited and saved.
 - `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.
 - Translations: `i18n/en_US.csv` and `i18n/it_IT.csv` (Italian) for the rows table, the Edit Row modal and the image
   and product fields.

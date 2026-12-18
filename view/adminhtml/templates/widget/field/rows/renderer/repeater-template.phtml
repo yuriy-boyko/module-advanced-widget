@@ -16,7 +16,11 @@ $parameterName = $block->getData('parameterName');
 <tr data-id="<%- data.index %>"
     data-parameter-name="<?= $escaper->escapeHtmlAttr($parameterName) ?>"
     class="<?= $escaper->escapeHtmlAttr($htmlId) ?>">
-    <td class="order-handle"><span class="icon-grid"></span></td>
+    <td class="order-handle">
+        <span class="icon-grid"></span>
+        <input type="hidden" data-field="_id" class="widget-option" value="<%- data._id %>"
+               name="<?= /** @noEscape */ $htmlName; ?>[<%- data.index %>][_id]" />
+    </td>
     <?php $editModalActive = false; ?>
     <?php foreach ($fields as $fieldName => $fieldData): ?>
         <?php

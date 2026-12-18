@@ -48,6 +48,18 @@
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
                 </item>
+                <item name="rowFields" xsi:type="array">
+                    <item name="type" xsi:type="string">row</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/row</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
+                </item>
+                <item name="rowsFields" xsi:type="array">
+                    <item name="type" xsi:type="string">rows</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/rows</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
+                </item>
                 <item name="wysiwygFields" xsi:type="array">
                     <item name="type" xsi:type="string">wysiwyg</item>
                     <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/wysiwyg</item>

@@ -166,12 +166,42 @@
 //  _____________________________________________
 
 .mageos-category-selection {
-    .mageos-category-search {
-        margin: 0 0 15px;
-        max-width: 400px;
-        width: 100%;
-    }
     .mageos-category-inactive {
         opacity: .5;
     }
+}
+
+//
+//  Rows to link to in a row or rows field
+//  _____________________________________________
+
+.mageos-row-choices {
+    list-style: none;
+    margin: 0;
+    max-width: 400px;
+    padding: 0;
+    > li {
+        margin: 0 0 3px;
+    }
+    .mageos-row-choice {
+        align-items: center;
+        background: @mageos-aw-selection__background;
+        border: 1px solid @mageos-aw-selection__border-color;
+        cursor: pointer;
+        display: flex;
+        font-weight: 400;
+        gap: 10px;
+        padding: 8px 10px;
+        text-align: left;
+        width: 100%;
+        &.mageos-row-choice-selected {
+            font-weight: 600;
+        }
+    }
+}
+
+.mageos-selection-search {
+    margin: 0 0 15px;
+    max-width: 400px;
+    width: 100%;
 }

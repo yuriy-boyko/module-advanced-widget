@@ -84,7 +84,7 @@ define([
          * @param {Array} nodes
          */
         function showTree(nodes) {
-            var $search = $('<input type="search" class="admin__control-text mageos-category-search">')
+            var $search = $('<input type="search" class="admin__control-text mageos-selection-search">')
                     .attr({placeholder: $t('Search by name or ID'), 'aria-label': $t('Search by name or ID')}),
                 $empty = $('<p></p>').text($t('No categories found.')).hide(),
                 $tree = $('<div class="mageos-category-tree"></div>'),

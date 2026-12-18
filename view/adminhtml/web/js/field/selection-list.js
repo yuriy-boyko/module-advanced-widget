@@ -1,6 +1,7 @@
 /**
- * Row fields that keep the ids of selected entities (products, category, categories): a button that opens a slide-out to
- * select them, the input with their ids in order ("12,45,7"), and the list of them to reorder (drag) or remove.
+ * Row fields that keep the ids of selected entities (products, category, categories, row, rows): a button that opens a
+ * slide-out to select them, the input with their ids in order ("12,45,7"), and the list of them to reorder (drag) or
+ * remove.
  *
  * Gives the component of a custom field type (see js/rows.js). The renderer adds what the list shows of the saved
  * entities as `<field>_items` ({id, name, detail, image}, see Repeatable::getValues()).
@@ -25,41 +26,51 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
      * @param {String} options.removeLabel
      * @param {String} options.notFoundLabel with %1 for the id
      * @param {Boolean} [options.single] one entity instead of several
-     * @param {Function} options.createSelection called once per rows table with (control, {selected, apply}), gives the
-     *     function that opens the slide-out
+     * @param {Function} options.createSelection called once per rows table with (control, {selected, apply, input,
+     *     form}), gives the function that opens the slide-out
+     * @param {Function} [options.find] gives what is shown of an entity, called with (id, $input, $form), for entities
+     *     that are part of the form; without it they are known from the saved data and the selection
+     * @param {Function} [options.watch] called once per rows table with ($form, refresh, remove): refresh() draws the
+     *     lists again, remove(id, source) removes an entity from the fields with this source
      * @returns {Function}
      */
     return function (options) {
         // what is shown of every entity so far, by id: a list is drawn from the ids of its input
         var known = {},
-            // per rows table (its rendering id): {open: Function, $input: the input something is selected for}
+            // per rows table (its rendering id): {open: Function, $input: the input something is selected for, $form}
             tables = {};
 
         /**
          * @param {String} id
+         * @param {jQuery} $input
+         * @param {Object} table
          * @returns {{id: String, name: String, detail: String, image: String}}
          */
-        function entityOf(id) {
-            return known[id] || {id: id, name: options.notFoundLabel.replace('%1', id), detail: '', image: ''};
+        function entityOf(id, $input, table) {
+            var entity = options.find ? options.find(id, $input, table.$form) : known[id];
+
+            return entity || {id: id, name: options.notFoundLabel.replace('%1', id), detail: '', image: ''};
         }
 
         /**
          * Draws the list of a field from the ids of its input, with their number on the button (a long list scrolls)
          *
          * @param {jQuery} $input
+         * @param {Object} table
          */
-        function showList($input) {
+        function showList($input, table) {
             var ids = idsOf($input);
 
             $input.prevAll('button').first().find('span').text(
-                options.buttonLabel + (ids.length && !options.single ? ' (' + ids.length + ')' : '')
+                ($input.attr('data-button-label') || options.buttonLabel)
+                    + (ids.length && !options.single ? ' (' + ids.length + ')' : '')
             );
             if (ids.length) {
                 // the message of a required field that was empty
                 $input.removeClass('mage-error').siblings('.mage-error').remove();
             }
             $input.nextAll('.mageos-selection-list').empty().append(ids.map(function (id) {
-                var entity = entityOf(id);
+                var entity = entityOf(id, $input, table);
 
                 return $('<li></li>').attr({
                     'data-id': id,
@@ -78,10 +89,11 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
         /**
          * @param {jQuery} $input
          * @param {Array} ids
+         * @param {Object} table
          */
-        function setIds($input, ids) {
+        function setIds($input, ids, table) {
             $input.val(ids.join(',')).attr('value', ids.join(','));
-            showList($input);
+            showList($input, table);
         }
 
         /**
@@ -91,21 +103,21 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
         function bindInput($input, table) {
             var $list = $input.nextAll('.mageos-selection-list');
 
-            showList($input);
+            showList($input, table);
             $input.prevAll('button').first().on('click', function () {
                 table.$input = $input;
                 table.open();
             });
             // the "Edit Row" modal was saved: rows.js wrote its value to the input of the row
             $input.on('changeValue', function () {
-                showList($input);
+                showList($input, table);
             });
             $list.on('click', '.mageos-selection-remove', function () {
                 var removed = $(this).closest('li').attr('data-id');
 
                 setIds($input, idsOf($input).filter(function (id) {
                     return id !== removed;
-                }));
+                }), table);
             });
             if (!options.single) {
                 $list.addClass('mageos-selection-sortable').sortable({
@@ -114,10 +126,50 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
                     update: function () {
                         setIds($input, $list.children('li').map(function () {
                             return $(this).attr('data-id');
-                        }).get());
+                        }).get(), table);
                     }
                 });
             }
+        }
+
+        /**
+         * Keeps the lists of a rows table up to date with the entities of the form
+         *
+         * @param {String} htmlId
+         * @param {Object} control
+         * @param {Object} table
+         */
+        function watch(htmlId, control, table) {
+            var $container = $('#' + htmlId + '_container');
+
+            /**
+             * @param {Function} callback called with the input of every field of this type in the table
+             */
+            function eachInput(callback) {
+                $container.find('input[data-field]').each(function () {
+                    if (control[options.type].indexOf($(this).attr('data-field')) !== -1) {
+                        callback($(this));
+                    }
+                });
+            }
+
+            options.watch(table.$form, function () {
+                eachInput(function ($input) {
+                    if (idsOf($input).length) {
+                        showList($input, table);
+                    }
+                });
+            }, function (id, source) {
+                eachInput(function ($input) {
+                    var ids = idsOf($input);
+
+                    if ($input.attr('data-source') === source && ids.indexOf(id) !== -1) {
+                        setIds($input, ids.filter(function (other) {
+                            return other !== id;
+                        }), table);
+                    }
+                });
+            });
         }
 
         /**
@@ -134,10 +186,12 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
             if (table) {
                 return table;
             }
-            table = tables[id] = {$input: $()};
+            table = tables[id] = {$input: $(), $form: $('#' + htmlId + '_container').closest('form')};
             table.open = options.createSelection(control, {
                 selected: function () {
-                    return idsOf(table.$input).map(entityOf);
+                    return idsOf(table.$input).map(function (entityId) {
+                        return entityOf(entityId, table.$input, table);
+                    });
                 },
                 apply: function (entities) {
                     entities.forEach(function (entity) {
@@ -145,11 +199,24 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
                     });
                     setIds(table.$input, entities.map(function (entity) {
                         return entity.id;
-                    }));
+                    }), table);
+                },
+                input: function () {
+                    return table.$input;
+                },
+                form: function () {
+                    return table.$form;
                 }
             });
+            if (options.watch) {
+                watch(htmlId, control, table);
+            }
             // the form of the "Edit Row" modal is rendered
             $(window).on('mageos_row_modal_edit_' + htmlId, function (event, detail) {
+                if (detail.modal.attr('id') !== 'mageos_row_editor_' + id) {
+                    // the same form loaded again (the editor's "Insert Widget" dialog): not the modal of this table
+                    return;
+                }
                 control[options.type].forEach(function (name) {
                     var $input = detail.modal.find('#edit_' + name + '_' + htmlId + '_' + name + '_' + detail.index);
 

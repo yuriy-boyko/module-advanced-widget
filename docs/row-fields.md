@@ -79,14 +79,31 @@ The component of `products` is built by `js/field/selection-list.js`, which is s
 - Category names are text (`force_text`), never HTML.
 - A selected category that isn't in the tree any more stays selected until it is removed from the list.
 
-`js/field/selection-list.js` (button, list, drag, remove, "Edit Row") is the base of `products`, `category` and
-`categories`. For another type of entity, write a component like `js/field/categories.js` with its own slide-out, use
+`js/field/selection-list.js` (button, list, drag, remove, "Edit Row") is the base of `products`, `category`,
+`categories`, `row` and `rows`. For another type of entity, write a component like `js/field/categories.js` with its own slide-out, use
 `field/selection.phtml` as the template (add the button label there), and give the list its data as `<field>_items`
 (`{id, name, detail, image}`) in `Repeatable::getValues()`.
+
+## Linked rows
+
+| | `row` | `rows` |
+| --- | --- | --- |
+| Saved value | one row id | row ids in order, separated by commas |
+| Component | `js/field/row.js` | `js/field/rows.js` |
+| Storefront | `AbstractColumns::getLinkedRows()` | the same |
+
+- `js/rows.js` gives every row an `_id` (a hidden input) when it is added, also a row that was saved without one or with
+  an id another row of the table already has. `data-id` of the table row is only its index in the open form.
+- Both components come from `js/field/linked-rows.js`. Nothing about the linked rows is saved or sent by the server: their
+  names are read from the other table, found in the same form by `data-rows-parameter`. It doesn't matter which table is
+  ready first.
+- A table triggers `mageosRowsChange` when a row is added, changed in the modal or deleted. The lists are then drawn again,
+  and links to a deleted row are removed.
+- `js/row-selection.js` is the slide-out with the rows.
 
 ## Tests
 
 `Test/Unit/Block/Adminhtml/Renderer/RepeatableTest.php` (values for the form), `Test/Unit/ViewModel` (storefront helpers),
-`Test/Integration/RowsFieldTest.php` (the rendered table and the grid), `Test/Integration/CategoryListTest.php` (the tree). The scripts have no automated test in this
-repository: try a change in both forms, Content > Widgets and the CMS Widget element of Page Builder, in the table and in
+`Test/Integration/RowsFieldTest.php` (the rendered table and the grid), `Test/Integration/CategoryListTest.php` (the
+tree), `Test/Unit/Block/Widgets/AbstractColumnsTest.php` (linked rows). The scripts have no automated test in this repository: try a change in both forms, Content > Widgets and the CMS Widget element of Page Builder, in the table and in
 "Edit Row".
