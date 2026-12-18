@@ -1,7 +1,7 @@
 /**
  * Select fields of a rows table (see js/rows.js): selects the stored option, in the table and in the "Edit Row" modal.
  */
-define(['jquery'], function ($) {
+define(['jquery', 'mage/translate'], function ($, $t) {
     'use strict';
 
     // the rows control of each rows table, for the window listener (registered once per table)
@@ -15,9 +15,19 @@ define(['jquery'], function ($) {
      */
     function selectValues(prefix, htmlId, data, index) {
         (controls[htmlId].selectFields || []).forEach(function (name) {
-            if (data[name] !== undefined && data[name] !== '') {
-                $('#' + prefix + htmlId + '_' + name + '_' + index).val(data[name]);
+            var $select = $('#' + prefix + htmlId + '_' + name + '_' + index),
+                value = String(data[name] === undefined || data[name] === null ? '' : data[name]);
+
+            if (value === '') {
+                return;
             }
+            if ($select.length && !$select.find('option').filter(function () {
+                return this.value === value;
+            }).length) {
+                // an option that was deleted (of an attribute, for example) is kept until another one is selected
+                $select.append($('<option></option>').val(value).text($t('Option "%1" not found').replace('%1', value)));
+            }
+            $select.val(value);
         });
     }
 

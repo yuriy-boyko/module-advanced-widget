@@ -6,9 +6,11 @@ namespace MageOS\AdvancedWidget\Test\Integration;
 use MageOS\AdvancedWidget\Block\Adminhtml\Product\Widget\Chooser;
 use MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Repeatable;
 use MageOS\AdvancedWidget\Model\RepeatableValueEncoder;
+use MageOS\AdvancedWidget\Test\Integration\Fixture\GroupedOptions;
 use MageOS\AdvancedWidget\Test\Integration\Fixture\SlideRows;
 use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Catalog\Test\Fixture\Product as ProductFixture;
+use Magento\Config\Model\Config\Source\Yesno;
 use Magento\Framework\App\Area;
 use Magento\Framework\Data\Form;
 use Magento\Framework\Data\Form\Element\AbstractElement;
@@ -98,6 +100,32 @@ class RowsFieldTest extends TestCase
         $template = $config['rowTemplate'];
         foreach (['data-source="filter1"', 'data-source-label="title"', 'Select Colors', '[_id]'] as $expected) {
             $this->assertStringContainsString($expected, $template);
+        }
+    }
+
+    /**
+     * Test the options of a select field come from its source model, in the table and in the modal
+     */
+    public function testSelectOptionsOfASourceModel(): void
+    {
+        $element = $this->element('');
+        $renderer = $element->getRenderer();
+        $this->assertInstanceOf(Repeatable::class, $renderer);
+        $renderer->setRows([
+            'grouped' => ['label' => 'Grouped', 'type' => 'select', 'source_model' => GroupedOptions::class],
+            'yesno' => ['label' => 'Yes/No', 'type' => 'select', 'source_model' => Yesno::class],
+        ]);
+        $element->toHtml();
+        $config = $renderer->getRowsConfig('test');
+
+        foreach (['rowTemplate', 'editTemplate'] as $template) {
+            $html = (string)preg_replace('/\s+/', ' ', $config[$template]);
+            $this->assertMatchesRegularExpression('/<option value="7".{1,90}> Seven &lt;b&gt; <\/option>/', $html);
+            $this->assertMatchesRegularExpression(
+                '/<optgroup label="Group[^"]+"> <option value="8".{1,90}> Eight <\/option> <\/optgroup>/',
+                $html
+            );
+            $this->assertMatchesRegularExpression('/<option value="0".{1,90}> No <\/option>/', $html);
         }
     }
 

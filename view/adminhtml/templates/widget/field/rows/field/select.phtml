@@ -36,11 +36,20 @@ $jsString = static fn ($value): string => str_replace('%', '\u0025', (string)jso
         aria-invalid="false"
         <?php endif; ?>
         class="widget-option select admin__control-select <?= /* @noEscape */ $requiredClass ?>">
-    <?php foreach ($fieldData['options'] as $value => $label): ?>
-        <option value="<?= $escaper->escapeHtmlAttr((string)$value) ?>"
+    <?php foreach ($fieldData['options'] ?? [] as $value => $label): ?>
+        <?php /* an array is a group of options, by the label of the group */ ?>
+        <?php if (is_array($label)): ?>
+        <optgroup label="<?= $escaper->escapeHtmlAttr(__((string)$value)) ?>">
+        <?php endif; ?>
+        <?php foreach (is_array($label) ? $label : [$value => $label] as $optionValue => $optionLabel): ?>
+        <option value="<?= $escaper->escapeHtmlAttr((string)$optionValue) ?>"
             <% if (String(data.<?= /** @noEscape */ $fieldName ?>) ===
-                <?= /* @noEscape */ $jsString($value) ?>) { %>selected="selected"<% } %>>
-            <?= $escaper->escapeHtml(__($label)) ?>
+                <?= /* @noEscape */ $jsString($optionValue) ?>) { %>selected="selected"<% } %>>
+            <?= $escaper->escapeHtml(__((string)$optionLabel)) ?>
         </option>
+        <?php endforeach; ?>
+        <?php if (is_array($label)): ?>
+        </optgroup>
+        <?php endif; ?>
     <?php endforeach; ?>
 </select>

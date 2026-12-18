@@ -16,6 +16,7 @@ use Magento\Framework\Data\Form\Element\AbstractElement;
 use Magento\Framework\Data\Form\Element\Renderer\RendererInterface as FormElementRenderer;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\Option\ArrayPool;
 use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Asset\Repository as AssetRepository;
 use Magento\Framework\View\Element\BlockInterface;
@@ -64,6 +65,7 @@ class Repeatable extends Template implements FormElementRenderer
      * @param AssetRepository $assetRepository
      * @param FieldValue $fieldValue
      * @param CategoryList $categoryList
+     * @param ArrayPool $sourceModelPool
      * @param array<string,array<string,mixed>> $customFields the custom field types (etc/adminhtml/di.xml)
      * @param array<string,mixed> $data
      */
@@ -74,6 +76,7 @@ class Repeatable extends Template implements FormElementRenderer
         protected AssetRepository $assetRepository,
         protected FieldValue $fieldValue,
         protected CategoryList $categoryList,
+        protected ArrayPool $sourceModelPool,
         protected array $customFields = [],
         array $data = []
     ) {
@@ -469,6 +472,9 @@ class Repeatable extends Template implements FormElementRenderer
     ): string {
         foreach ($this->customFields as $fieldData) {
             if ($fieldData['type'] === $type) {
+                if (!empty($data['source_model'])) {
+                    $data['options'] = $this->getSourceOptions((string)$data['source_model']);
+                }
                 return $this->getLayout()
                     ->createBlock(Template::class, '', ['data' => ['template' => $fieldData['template']]])
                     ->addData([
@@ -483,6 +489,26 @@ class Repeatable extends Template implements FormElementRenderer
             }
         }
         return '';
+    }
+
+    /**
+     * The options of a source model, as the `options` key of a select field has them
+     *
+     * @param string $sourceModel class that implements Magento\Framework\Data\OptionSourceInterface
+     * @return array<int|string, mixed> label by value; a group of options is an array, by the label of the group
+     */
+    private function getSourceOptions(string $sourceModel): array
+    {
+        $options = [];
+        foreach ($this->sourceModelPool->get($sourceModel)->toOptionArray() as $option) {
+            if (is_array($option['value'])) {
+                $options[(string)$option['label']] = array_column($option['value'], 'label', 'value');
+            } else {
+                $options[(string)$option['value']] = $option['label'];
+            }
+        }
+
+        return $options;
     }
 
     /**

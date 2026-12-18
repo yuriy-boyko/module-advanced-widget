@@ -38,7 +38,7 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   transparency when they are saved again. Templates that print the value need no change; code that parses the exact
   string must accept both forms (with and without spaces, `rgb()` for opaque colours).
 - **Constructors:** `Block\Adminhtml\Renderer\Repeatable` (no request, product repository or JSON serializer;
-  `FieldValue` and `CategoryList` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
+  `FieldValue`, `CategoryList` and `ArrayPool` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
   `ViewModel\ProductData` (a `LoggerInterface`) changed; subclasses or
   `di.xml` arguments that pass them must follow. `Repeatable::getWysiwygConfig()` returns an array.
 - **Plugins:** `WysiwygImagePlugin::aroundGetImageHtmlDeclaration()` was removed and `aroundGetOnInsertUrl()` is now
@@ -63,6 +63,8 @@ A major version: widget templates and code built on 1.x may need changes (see "U
 - Row field types `row` and `rows`: links to one or several rows of another repeatable parameter of the widget (items that
   belong to filter values, for example). `AbstractColumns::getLinkedRows()` gives the linked rows. For this, every row now
   has an ID that doesn't change, in `_id`; rows saved before get it the next time the widget is edited and saved.
+- `source_model` for `select` row fields: the options come from a Magento source model (attribute options, CMS pages...).
+  Options can be grouped, and a saved option that no longer exists is kept until another one is selected.
 - `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.
 - Translations: `i18n/en_US.csv` and `i18n/it_IT.csv` (Italian) for the rows table, the Edit Row modal and the image
   and product fields.

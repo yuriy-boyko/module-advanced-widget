@@ -37,6 +37,12 @@ Rules for a component:
 - Register listeners on `window` once per table.
 - Don't use the class `action-delete` inside a row: `rows.js` deletes the row on a click on it.
 
+## Select options
+
+`Repeatable::addCustomField()` turns the `source_model` of a `select` field into its `options` before the template is
+rendered, with Magento's `ArrayPool`, as Magento does for widget parameters. An array in `options` is a group. A saved value
+that is not in the options is added to the select by `js/field/select.js`, so it isn't lost when the widget is saved.
+
 ## Products
 
 | | `product` | `products` |
@@ -104,6 +110,6 @@ The component of `products` is built by `js/field/selection-list.js`, which is s
 ## Tests
 
 `Test/Unit/Block/Adminhtml/Renderer/RepeatableTest.php` (values for the form), `Test/Unit/ViewModel` (storefront helpers),
-`Test/Integration/RowsFieldTest.php` (the rendered table and the grid), `Test/Integration/CategoryListTest.php` (the
+`Test/Integration/RowsFieldTest.php` (the rendered table, select options and the grid), `Test/Integration/CategoryListTest.php` (the
 tree), `Test/Unit/Block/Widgets/AbstractColumnsTest.php` (linked rows). The scripts have no automated test in this repository: try a change in both forms, Content > Widgets and the CMS Widget element of Page Builder, in the table and in
 "Edit Row".
