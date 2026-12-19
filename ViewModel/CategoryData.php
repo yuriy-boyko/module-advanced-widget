@@ -9,7 +9,7 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 
 /**
- * The category of a `category` row field or the categories of a `categories` row field, in the current store view
+ * The category, or with `multiple` the categories, of a `category` row field in the current store view
  */
 class CategoryData implements ArgumentInterface
 {
@@ -42,7 +42,7 @@ class CategoryData implements ArgumentInterface
     }
 
     /**
-     * The categories of a `categories` row field, in the stored order and without the ones that don't exist any more
+     * The categories of a `category` row field with `multiple`: in the stored order, without deleted ones
      *
      * @param string $ids the stored value, e.g. "12,45,7"
      * @return list<CategoryInterface>

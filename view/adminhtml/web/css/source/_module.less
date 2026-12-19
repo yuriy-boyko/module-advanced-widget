@@ -191,6 +191,31 @@
 }
 
 //
+//  Link field, and fields hidden by visible_if
+//  _____________________________________________
+
+.mageos-link-field {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    .mageos-selection-list {
+        margin: 0;
+        &:empty {
+            display: none;
+        }
+    }
+    .mageos-link-url {
+        max-width: 400px;
+        width: 100%;
+    }
+}
+
+.mageos-field-hidden {
+    display: none !important;
+}
+
+//
 //  Category tree of a category field
 //  _____________________________________________
 

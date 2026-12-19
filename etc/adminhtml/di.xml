@@ -25,11 +25,30 @@
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
                 </item>
+                <item name="toggleFields" xsi:type="array">
+                    <item name="type" xsi:type="string">toggle</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/toggle</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/toggle.phtml</item>
+                </item>
+                <item name="linkFields" xsi:type="array">
+                    <item name="type" xsi:type="string">link</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/link</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/link.phtml</item>
+                </item>
                 <item name="imageFields" xsi:type="array">
                     <item name="type" xsi:type="string">image</item>
                     <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/image</item>
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/image.phtml</item>
+                </item>
+                <item name="multipleImageFields" xsi:type="array">
+                    <item name="type" xsi:type="string">image</item>
+                    <item name="variant" xsi:type="string">multiple</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/multiple-image</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
                 </item>
                 <item name="productFields" xsi:type="array">
                     <item name="type" xsi:type="string">product</item>

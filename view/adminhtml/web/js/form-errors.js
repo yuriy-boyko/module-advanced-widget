@@ -43,7 +43,7 @@ define(['jquery', 'mage/translate'], function ($, $t) {
         $(table).toggleClass('validation-error', isInvalid).children('.mageos-rows-error').remove();
         if (isInvalid) {
             $(table).prepend($('<div class="message message-error error mageos-rows-error" role="alert"></div>')
-                .text($t('Some required fields are empty. Check the rows with a red message.')));
+                .text($t('Some fields are empty or wrong. Check the rows with a red message.')));
         }
     }
 

@@ -20,6 +20,7 @@ $hasFieldLabel = $isLink || $fieldData['type'] === 'select';
 $buttonLabel = match (true) {
     $hasFieldLabel => __('Select %1', __($fieldData['label'])),
     $fieldData['type'] === 'product' => __('Select Products'),
+    $fieldData['type'] === 'image' => __('Add Image'),
     !empty($fieldData['multiple']) => __('Select Categories'),
     default => __('Select Category'),
 };

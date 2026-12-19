@@ -12,7 +12,7 @@ use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * The product of a `product` row field or the products of a `products` row field, with ready image URLs
+ * The product of a `product` row field or the products of a `product` row field with `multiple`, with ready image URLs
  */
 class ProductData implements ArgumentInterface
 {
@@ -87,7 +87,7 @@ class ProductData implements ArgumentInterface
     }
 
     /**
-     * The products of a `products` row field, in the stored order and without the ones that don't exist any more
+     * The products of a `product` row field with `multiple`: in the stored order, without deleted ones
      *
      * Like getProductById(), it also gives disabled products and those not visible in the catalog.
      *

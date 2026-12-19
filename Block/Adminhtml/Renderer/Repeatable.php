@@ -6,6 +6,8 @@ namespace MageOS\AdvancedWidget\Block\Adminhtml\Renderer;
 use MageOS\AdvancedWidget\Model\CategoryList;
 use MageOS\AdvancedWidget\Model\FieldOptions;
 use MageOS\AdvancedWidget\Model\FieldValue;
+use MageOS\AdvancedWidget\Model\LinkParser;
+use MageOS\AdvancedWidget\Model\PageList;
 use MageOS\AdvancedWidget\Model\WidgetFieldRequest;
 use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
@@ -66,7 +68,10 @@ class Repeatable extends Template implements FormElementRenderer
      * @param FieldValue $fieldValue
      * @param CategoryList $categoryList
      * @param FieldOptions $fieldOptions
+     * @param LinkParser $linkParser
+     * @param PageList $pageList
      * @param array<string,array<string,mixed>> $customFields the custom field types (etc/adminhtml/di.xml)
+     * @param array<string,string> $validationRules the scripts of own validation rules, by rule (etc/adminhtml/di.xml)
      * @param array<string,mixed> $data
      */
     public function __construct(
@@ -77,7 +82,10 @@ class Repeatable extends Template implements FormElementRenderer
         protected FieldValue $fieldValue,
         protected CategoryList $categoryList,
         protected FieldOptions $fieldOptions,
+        protected LinkParser $linkParser,
+        protected PageList $pageList,
         protected array $customFields = [],
+        protected array $validationRules = [],
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -223,12 +231,58 @@ class Repeatable extends Template implements FormElementRenderer
         if (!is_array($rows)) {
             return [];
         }
-        $rows = array_filter($rows, 'is_array');
+        $rows = $this->addDisplayValues(array_filter($rows, 'is_array'));
+
+        return $this->addDependentItems($this->decodeRowValues($rows));
+    }
+
+    /**
+     * The values of a new row: the `default` of its fields, as of getValues()
+     *
+     * @return array<string, mixed>
+     */
+    private function getNewRow(): array
+    {
+        $row = [];
+        foreach ($this->getRows() ?: [] as $fieldName => $field) {
+            $value = $field['default'] ?? '';
+            // js/field/colorpicker.js sets the default colour, also in a saved row without a colour
+            if ($value !== '' && ($field['type'] ?? null) !== 'colorpicker') {
+                $row[(string)$fieldName] = implode(',', array_map($this->toValue(...), (array)$value));
+            }
+        }
+
+        return $this->addDependentItems($this->addDisplayValues([$row]))[0];
+    }
+
+    /**
+     * A value of a field's definition as it is stored: `true` is "1", `false` "0"
+     *
+     * @param mixed $value
+     * @return string
+     */
+    private function toValue(mixed $value): string
+    {
+        return is_bool($value) ? (string)(int)$value : (string)$value;
+    }
+
+    /**
+     * Adds what the table shows of the products, categories and links of the rows
+     *
+     * @param array<int|string,array<string,mixed>> $rows
+     * @return array<int|string, array<string, mixed>>
+     */
+    private function addDisplayValues(array $rows): array
+    {
         $products = $this->loadProducts($rows);
         $categories = $this->loadCategories($rows);
         foreach ($rows as $index => $row) {
             foreach ($row as $key => $value) {
                 $type = $this->getFieldType((string)$key);
+                if ($type === 'link') {
+                    $rows[$index][$key . '_items'] = $this->describeLink($value, $products, $categories);
+                    continue;
+                }
                 if ($type === 'product' && $this->isMultiple((string)$key)) {
                     $rows[$index][$key . '_items'] = array_map(function (int $id) use ($products): array {
                         $product = $this->describeProduct($products[$id] ?? null, $id);
@@ -255,7 +309,55 @@ class Repeatable extends Template implements FormElementRenderer
             }
         }
 
-        return $this->addDependentItems($this->decodeRowValues($rows));
+        return $rows;
+    }
+
+    /**
+     * What a link field shows of its page, category or product (js/field/link.js)
+     *
+     * @param mixed $value
+     * @param array<int,Product> $products
+     * @param array<int,array<string,string>> $categories
+     * @return list<array<string, string>> the id is the link without the new tab: "category:12"
+     */
+    private function describeLink(mixed $value, array $products, array $categories): array
+    {
+        $link = $this->linkParser->parse($value);
+        $id = $link['id'] ?? 0;
+        if ($link !== null && $link['type'] === LinkParser::TYPE_PRODUCT && isset($products[$id])) {
+            $product = $this->describeProduct($products[$id], $id);
+
+            return [[
+                'id' => 'product:' . $id,
+                'name' => $product['name'],
+                'detail' => $product['sku'],
+                'image' => $product['image'],
+            ]];
+        }
+        if ($link !== null && $link['type'] === LinkParser::TYPE_CATEGORY && isset($categories[$id])) {
+            return [[
+                'id' => 'category:' . $id,
+                'name' => $categories[$id]['name'],
+                'detail' => $categories[$id]['path'],
+                'image' => '',
+            ]];
+        }
+
+        return [];
+    }
+
+    /**
+     * The id a link field has of a product or a category
+     *
+     * @param mixed $value
+     * @param string $type LinkParser::TYPE_PRODUCT or TYPE_CATEGORY
+     * @return list<int>
+     */
+    private function getLinkIds(mixed $value, string $type): array
+    {
+        $link = $this->linkParser->parse($value);
+
+        return $link !== null && $link['type'] === $type ? [$link['id']] : [];
     }
 
     /**
@@ -293,7 +395,7 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * The name and path of the categories of all category fields of the rows
+     * The name and path of the categories of all category and link fields of the rows
      *
      * @param array<int|string,array<string,mixed>> $rows
      * @return array<int, array{name: string, path: string}> by id
@@ -303,9 +405,11 @@ class Repeatable extends Template implements FormElementRenderer
         $ids = [];
         foreach ($rows as $row) {
             foreach ($row as $key => $value) {
-                if ($this->getFieldType((string)$key) === 'category') {
-                    $ids[] = $this->getIds($value);
-                }
+                $ids[] = match ($this->getFieldType((string)$key)) {
+                    'category' => $this->getIds($value),
+                    'link' => $this->getLinkIds($value, LinkParser::TYPE_CATEGORY),
+                    default => [],
+                };
             }
         }
         $ids = array_values(array_unique(array_merge([], ...$ids)));
@@ -327,7 +431,7 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * The products of all product fields of the rows, in one query
+     * The products of all product and link fields of the rows, in one query
      *
      * @param array<int|string,array<string,mixed>> $rows
      * @return array<int, Product> by id
@@ -338,6 +442,8 @@ class Repeatable extends Template implements FormElementRenderer
         foreach ($rows as $row) {
             foreach ($row as $key => $value) {
                 $rowIds = match (true) {
+                    $this->getFieldType((string)$key) === 'link' =>
+                        $this->getLinkIds($value, LinkParser::TYPE_PRODUCT),
                     $this->getFieldType((string)$key) === 'product' && $this->isMultiple((string)$key) =>
                         $this->getIds($value),
                     $this->isProductField((string)$key) && is_scalar($value) && (int)$value > 0 => [(int)$value],
@@ -460,6 +566,89 @@ class Repeatable extends Template implements FormElementRenderer
         }
 
         return (string)$this->_escaper->escapeHtml($description);
+    }
+
+    /**
+     * The `validate` rules of a field with their parameter, `true` for a rule without one
+     *
+     * @param array<string,mixed> $field the field's definition
+     * @return array<string, mixed>
+     */
+    private function getFieldRules(array $field): array
+    {
+        $rules = [];
+        foreach ((array)($field['validate'] ?? []) as $rule => $parameter) {
+            if (is_int($rule)) {
+                $rules[(string)$parameter] = true;
+            } else {
+                $rules[$rule] = $parameter;
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * The `validate` rules of all fields, for js/row-validation.js
+     *
+     * @param array<int|string,array<string,mixed>> $rows the row fields
+     * @return array{
+     *     rules: array<string, array<string, mixed>>,
+     *     messages: array<string, string>,
+     *     scripts: list<string>
+     * } rules and messages by field; the scripts of the used rules that are not Magento's
+     */
+    private function getValidationConfig(array $rows): array
+    {
+        $config = ['rules' => [], 'messages' => [], 'scripts' => []];
+        foreach ($rows as $fieldName => $field) {
+            $rules = $this->getFieldRules($field);
+            if ($rules === []) {
+                continue;
+            }
+            $config['rules'][(string)$fieldName] = $rules;
+            $message = (string)($field['validate_message'] ?? '');
+            if ($message !== '') {
+                // phpcs:ignore Magento2.Translation.ConstantUsage -- the message is declared by the widget's row class
+                $config['messages'][(string)$fieldName] = (string)__($message);
+            }
+            foreach (array_intersect_key($this->validationRules, $rules) as $script) {
+                $config['scripts'][$script] = $script;
+            }
+        }
+        $config['scripts'] = array_values($config['scripts']);
+
+        return $config;
+    }
+
+    /**
+     * The conditions of the fields with `visible_if`, for js/visible-if.js
+     *
+     * @param array<int|string,array<string,mixed>> $rows the row fields
+     * @return array<string, list<array{field: string, values: list<string>, multiple: bool}>> by field
+     * @throws LocalizedException
+     */
+    private function getVisibilityConditions(array $rows): array
+    {
+        $conditions = [];
+        foreach ($rows as $fieldName => $field) {
+            foreach ((array)($field['visible_if'] ?? []) as $parent => $values) {
+                if (!isset($rows[$parent])) {
+                    throw new LocalizedException(__(
+                        'The row field "%1" depends on "%2", which doesn\'t exist.',
+                        (string)$fieldName,
+                        (string)$parent
+                    ));
+                }
+                $conditions[(string)$fieldName][] = [
+                    'field' => (string)$parent,
+                    'values' => array_map($this->toValue(...), array_values((array)$values)),
+                    'multiple' => !empty($rows[$parent]['multiple']),
+                ];
+            }
+        }
+
+        return $conditions;
     }
 
     /**
@@ -754,6 +943,9 @@ class Repeatable extends Template implements FormElementRenderer
             'rowTemplate' => $this->getRepeaterTemplate($element, $rows, $parameterName),
             'editTemplate' => $this->getRepeaterEditModalTemplate($element, $rows, $parameterName),
             'emptyRow' => $emptyRow,
+            'newRow' => $this->getNewRow(),
+            'visibleIf' => $this->getVisibilityConditions($rows),
+            'validation' => $this->getValidationConfig($rows),
             'components' => $components,
             'addProductsField' => $this->getFirstProductField(),
             'productGridUrl' => $this->getUrl(
@@ -763,6 +955,7 @@ class Repeatable extends Template implements FormElementRenderer
             'fieldOptions' => $this->getFieldOptions($rows),
             'optionsUrl' => $this->getUrl('advanced_widget/row/options'),
             'categoryTreeUrl' => $this->getUrl('advanced_widget/category_widget/tree'),
+            'cmsPages' => in_array('link', array_column($rows, 'type'), true) ? $this->pageList->getPages() : [],
             'rows' => array_values($this->getValues()),
             'uploadImageUrl' => $this->getUploadButtonOnClickActionUrl(),
             'mediaUrl' => $this->getMediaUrl(),

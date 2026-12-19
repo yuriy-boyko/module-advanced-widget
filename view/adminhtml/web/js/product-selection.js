@@ -1,7 +1,7 @@
 /**
  * The product grid with checkboxes, as a slide-out, to select several products: for "Add Products" of a rows table (a
- * row for each product, see js/rows.js) and for its product fields with `multiple` (js/field/multiple-product.js). The products
- * are given in the order they were ticked.
+ * row for each product, see js/rows.js), for its product fields with `multiple` (js/field/multiple-product.js) and for
+ * the one product of a link (js/field/link.js). The products are given in the order they were ticked.
  *
  * The grid is requested each time the slide-out opens and removed when it closes, so the widget form loads no extra
  * grid and two rows tables on a page never have two grids with the same checkbox ids.
@@ -15,7 +15,8 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal'], function ($, $
      * @param {Object} options
      * @param {String} options.url the product grid
      * @param {String} options.title
-     * @param {String} options.buttonLabel with %1 for the number of ticked products
+     * @param {Boolean} [options.single] one product: a click on it applies it and closes the slide-out
+     * @param {String} [options.buttonLabel] needed without `single`, with %1 for the number of ticked products
      * @param {Function} options.apply called with the list of ticked products ({id, sku, name, image})
      * @param {Function} [options.selected] gives the products that are ticked when the slide-out opens
      * @param {Function} [options.existingIds] gives the ids of the products already in the rows (they can't be ticked)
@@ -43,6 +44,9 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal'], function ($, $
          * Shows the number of ticked products on the button
          */
         function updateButton() {
+            if (options.single) {
+                return;
+            }
             $dialog.closest('.modal-slide').find('.mageos-product-selection-apply')
                 .prop('disabled', selected.length === 0 && !options.allowEmpty)
                 .find('span').text(options.buttonLabel.replace('%1', selected.length));
@@ -52,6 +56,10 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal'], function ($, $
          * Ticks the products of the current grid page that are selected or already in the rows
          */
         function showSelection() {
+            if (options.single) {
+                // "Select All"
+                $dialog.find('thead input[type="checkbox"]').prop('disabled', true);
+            }
             $dialog.find(CHECKBOX).each(function () {
                 var isExisting = existing.indexOf(this.value) !== -1;
 
@@ -59,6 +67,20 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal'], function ($, $
                 this.disabled = isExisting;
                 $(this).closest('tr').attr('title', isExisting ? $t('Already in the rows') : null);
             });
+        }
+
+        /**
+         * @param {String} id
+         * @param {jQuery} $row
+         * @returns {{id: String, sku: String, name: String, image: String}} the product of a row of the grid
+         */
+        function readProduct(id, $row) {
+            return {
+                id: id,
+                sku: $row.find('td.col-sku').text().trim(),
+                name: $row.find('td.col-product').text().trim(),
+                image: $row.find('td.col-image img').attr('src') || ''
+            };
         }
 
         /**
@@ -74,13 +96,14 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal'], function ($, $
 
                 return;
             }
+            if (options.single) {
+                options.apply([readProduct(this.value, $row)]);
+                $dialog.modal('closeModal');
+
+                return;
+            }
             if (this.checked && index === -1) {
-                selected.push({
-                    id: this.value,
-                    sku: $row.find('td.col-sku').text().trim(),
-                    name: $row.find('td.col-product').text().trim(),
-                    image: $row.find('td.col-image img').attr('src') || ''
-                });
+                selected.push(readProduct(this.value, $row));
             } else if (!this.checked && index !== -1) {
                 selected.splice(index, 1);
             }
@@ -120,7 +143,7 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal'], function ($, $
                     }
                     $dialog.empty();
                 },
-                buttons: [{
+                buttons: options.single ? [] : [{
                     text: '',
                     class: 'action-primary mageos-product-selection-apply',
                     click: function () {

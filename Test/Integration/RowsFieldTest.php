@@ -188,12 +188,97 @@ class RowsFieldTest extends TestCase
         $this->assertSame(['many'], $components['multipleCategoryFields']);
         $this->assertSame(['main'], $components['productFields']);
         $this->assertSame(['related'], $components['multipleProductFields']);
-        $this->assertSame(['picture'], $components['imageFields']);
+        $this->assertSame(['picture'], $components['multipleImageFields']);
         $this->assertSame('main', $config['addProductsField'], 'Add Products fills a field with one product');
         $this->assertArrayNotHasKey('related_sku', $config['emptyRow']);
         foreach (['Select Category', 'Select Categories', 'Select Products'] as $button) {
             $this->assertSame(1, substr_count($config['rowTemplate'], '<span>' . $button . '</span>'), $button);
         }
+    }
+
+    /**
+     * Test the default values of a new row: names are added, saved rows are not changed
+     */
+    public function testDefaultsOfANewRow(): void
+    {
+        $encoder = Bootstrap::getObjectManager()->get(RepeatableValueEncoder::class);
+        $config = $this->configOf([
+            'title' => ['label' => 'Title', 'type' => 'text', 'default' => 'A "title"'],
+            'on' => ['label' => 'On', 'type' => 'toggle', 'default' => true],
+            'off' => ['label' => 'Off', 'type' => 'toggle', 'default' => false],
+            'categories' => ['label' => 'C', 'type' => 'category', 'multiple' => true, 'default' => [2]],
+            'link' => ['label' => 'Link', 'type' => 'link', 'default' => 'category:2'],
+            'color' => ['label' => 'Color', 'type' => 'colorpicker', 'default' => '#FF0000'],
+            'none' => ['label' => 'None', 'type' => 'text'],
+        ], $encoder->encode([['title' => 'Saved']]));
+
+        $row = $config['newRow'];
+        $this->assertSame('A "title"', $row['title']);
+        $this->assertSame(['1', '0', '2'], [$row['on'], $row['off'], $row['categories']]);
+        $this->assertSame('Default Category', $row['categories_items'][0]['name']);
+        $this->assertSame(['category:2', 'Default Category'], [
+            $row['link_items'][0]['id'],
+            $row['link_items'][0]['name'],
+        ]);
+        $this->assertArrayNotHasKey('color', $row, 'set by the colour picker');
+        $this->assertArrayNotHasKey('none', $row);
+        $this->assertSame([['title' => 'Saved']], $config['rows']);
+        $this->assertNotSame([], $config['cmsPages']);
+    }
+
+    /**
+     * Test the config of `validate`: rules with and without a parameter, the message, the scripts of own rules in use
+     */
+    public function testValidationRules(): void
+    {
+        $renderer = Bootstrap::getObjectManager()->create(
+            Repeatable::class,
+            ['validationRules' => ['my-rule' => 'Vendor_Module/js/my-rule', 'other-rule' => 'Vendor_Module/js/other']]
+        );
+        $this->assertInstanceOf(Repeatable::class, $renderer);
+        $element = $this->element('');
+        $renderer->setRows([
+            'plain' => ['label' => 'Plain', 'type' => 'text'],
+            'url' => ['label' => 'Url', 'type' => 'text', 'validate' => ['validate-url', 'pattern' => '^<%"a"$'],
+                'validate_message' => 'Say "a"'],
+            'own' => ['label' => 'Own', 'type' => 'select', 'options' => [], 'validate' => ['my-rule' => 5]],
+            'same' => ['label' => 'Same', 'type' => 'text', 'validate' => ['my-rule']],
+        ]);
+        $renderer->render($element);
+
+        $this->assertSame([
+            'rules' => [
+                'url' => ['validate-url' => true, 'pattern' => '^<%"a"$'],
+                'own' => ['my-rule' => 5],
+                'same' => ['my-rule' => true],
+            ],
+            'messages' => ['url' => 'Say "a"'],
+            'scripts' => ['Vendor_Module/js/my-rule'],
+        ], $renderer->getRowsConfig('test')['validation']);
+    }
+
+    /**
+     * Test the conditions of `visible_if`
+     */
+    public function testVisibleIf(): void
+    {
+        $rows = [
+            'kind' => ['label' => 'Kind', 'type' => 'select', 'options' => ['a' => 'A', 'b' => 'B']],
+            'on' => ['label' => 'On', 'type' => 'toggle'],
+            'ids' => ['label' => 'Ids', 'type' => 'select', 'multiple' => true, 'options' => ['1' => 'One']],
+            'text' => ['label' => 'Text', 'type' => 'text',
+                'visible_if' => ['kind' => ['a', 'b'], 'on' => true, 'ids' => 1]],
+        ];
+
+        $this->assertSame(['text' => [
+            ['field' => 'kind', 'values' => ['a', 'b'], 'multiple' => false],
+            ['field' => 'on', 'values' => ['1'], 'multiple' => false],
+            ['field' => 'ids', 'values' => ['1'], 'multiple' => true],
+        ]], $this->configOf($rows)['visibleIf']);
+
+        $this->expectExceptionMessage('The row field "text" depends on "kind", which doesn\'t exist');
+        unset($rows['kind']);
+        $this->configOf($rows);
     }
 
     /**
@@ -254,6 +339,24 @@ class RowsFieldTest extends TestCase
 
         $single = $layout->createBlock(Chooser::class, '', ['data' => ['id' => 'one']])->toHtml();
         $this->assertStringNotContainsString('name="in_products"', $single);
+    }
+
+    /**
+     * The config of js/rows.js for rows with these fields
+     *
+     * @param array<string,array<string,mixed>> $fields
+     * @param string $value
+     * @return array<string, mixed>
+     */
+    private function configOf(array $fields, string $value = ''): array
+    {
+        $element = $this->element($value);
+        $renderer = $element->getRenderer();
+        $this->assertInstanceOf(Repeatable::class, $renderer);
+        $renderer->setRows($fields);
+        $element->toHtml();
+
+        return $renderer->getRowsConfig('test');
     }
 
     /**

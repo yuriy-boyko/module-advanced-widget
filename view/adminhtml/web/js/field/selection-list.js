@@ -1,5 +1,5 @@
 /**
- * Row fields that keep the ids of selected entities (products, category, categories, row, rows, options): a button that opens a
+ * Row fields that keep the ids of selected entities (the types with `multiple`, options): a button that opens a
  * slide-out to select them, the input with their ids in order ("12,45,7"), and the list of them to reorder (drag) or
  * remove.
  *

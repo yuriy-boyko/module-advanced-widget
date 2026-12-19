@@ -256,6 +256,21 @@ class AbstractColumns extends Template implements BlockInterface
     }
 
     /**
+     * Full URLs of the images of an `image` row field with `multiple`, in the stored order
+     *
+     * @param mixed $paths the value of the field: paths separated by commas
+     * @return list<string>
+     * @throws NoSuchEntityException
+     */
+    public function getImageUrls(mixed $paths): array
+    {
+        return array_values(array_filter(array_map(
+            $this->getImageUrlByPath(...),
+            explode(',', is_scalar($paths) ? (string)$paths : '')
+        )));
+    }
+
+    /**
      * Full URL of the image stored in a parameter (see getImageUrlByPath()).
      *
      * @param string $imageField

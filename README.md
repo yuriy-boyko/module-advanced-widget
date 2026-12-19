@@ -1,7 +1,7 @@
 # MageOS AdvancedWidget Module for Magento
 
 CMS widgets with repeatable rows: slides, cards, FAQ entries, product lists and anything else an editor adds one row
-at a time. Each row has its own fields (text, textarea, select, image, product, rich text, colour), the rows can be
+at a time. Each row has its own fields (text, select, image, product, category, link, switch, rich text, colour...), the rows can be
 sorted by drag and drop, and the widget reads them back with a few helpers that return safe, ready-to-print values.
 
 <!-- showcase:start -->
@@ -42,11 +42,15 @@ writing Page Builder UI components.
 ## 🚀 Features
 
 - **Repeatable rows**: add, sort (drag and drop) and delete rows; several repeatable parameters per widget.
-- **Row field types**: `text`, `textarea`, `select`, `image` (media gallery), `product` (product chooser grid; the row
-  shows the product's image, name and SKU), `wysiwyg` and `colorpicker`; more can be registered through DI.
+- **Row field types**: `text`, `textarea`, `select`, `toggle`, `image` (media gallery), `product` (product chooser grid; the
+  row shows the product's image, name and SKU), `category`, `link` (page, category, product or URL), `row` (a row of another
+  table), `wysiwyg` and `colorpicker`; more can be registered through DI.
+- **One or several**: `select`, `image`, `product`, `category` and `row` fields take several values with `multiple`.
+- **Fields that depend on each other**: options that depend on another field (`depends_on`), fields shown only when they are
+  needed (`visible_if`), starting values (`default`).
 - **Row editor**: fields marked `preview` are edited in the rows table, the others in an "Edit Row" form per row.
-- **Validation and help**: required row fields are checked before the widget is saved, and the first wrong one is shown; each field can have a
-  description, shown as a tooltip or a note.
+- **Validation and help**: required row fields and validation rules (Magento's or your own) are checked before the widget is
+  saved, and the first wrong field is shown; each field can have a description, shown as a tooltip or a note.
 - **Widget parameter fields**: image picker, textarea, WYSIWYG editor and title separators to group the form.
 - **Works everywhere widgets do**: CMS pages and blocks, the "Insert Widget" button of any editor, widget instances
   (Content > Widgets) and the Page Builder CMS Widget element.
@@ -203,14 +207,17 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 | `required` | Adds admin-side validation on the row |
 | `preview` | `true` → editable directly in the collapsed row list; `false` → only in the row's edit modal |
 | `description` | Tooltip text next to the field (a note in the edit modal). Simple formatting tags and links work (`<strong>`, `<em>`, `<br>`, `<code>`, `<a href>`, ...); everything else is escaped or removed |
-| `multiple` | `select`, `product`, `category` and `row` types only: `true` → several can be selected instead of one — see [One or several](#one-or-several) |
+| `default` | The value of the field in a new row (rows that are already saved don't change): `true`/`false` for a `toggle`, an array for a field with `multiple`. For a `colorpicker` the starting color, e.g. `#FF0000` or `rgba(0,0,0,1)`; falls back to `#FFFFFF` |
+| `visible_if` | Shows the field only when other fields of the row have certain values — see [Showing a field only when it is needed](#showing-a-field-only-when-it-is-needed) |
+| `validate` | Validation rules — see [Validation](#validation) |
+| `validate_message` | The message for a value that breaks the rules of `validate`, instead of the rule's own |
+| `multiple` | `select`, `product`, `category`, `row` and `image` types only: `true` → several can be selected instead of one — see [One or several](#one-or-several) |
 | `options` | `select` type only: `value => label` map; an array of them is a group (`'Group' => [value => label]`) |
 | `source_model` | `select` type only, instead of `options`: a class that implements `Magento\Framework\Data\OptionSourceInterface` |
-| `searchable` | `select` type only: `true` → the options open in a list with a search instead of a dropdown, for long lists (with `multiple` they always do) |
+| `searchable` | `select` type only: `true` → the options open in a list with a search instead of a dropdown, also with `depends_on`. Use it when there can be more than about 20 options (with `multiple` they always open in the list) |
 | `depends_on` | `select` type only: the `select` field of the same row the options depend on (one without `multiple`) — see [Options](#options) |
 | `source` | `row` type only: the name of the repeatable parameter whose rows can be linked |
 | `source_label` | `row` type only: the field of the linked rows shown as their name (a `text`, `textarea` or `select` field; default: the first `text` field) |
-| `default` | Starting color for a `colorpicker` field, e.g. `#FF0000` or `rgba(0,0,0,1)`; falls back to `#FFFFFF` |
 
 #### Row field types
 
@@ -219,7 +226,9 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 | `text` | Single-line text input | Plain string |
 | `textarea` | Multi-line text input | Plain string, line breaks preserved (print with `getRowText()`) |
 | `select` | Dropdown built from the `options` map or a `source_model` — see below | The selected option value |
+| `toggle` | Yes/No switch | `1` or `0` |
 | `image` | Media gallery browser button | Image path as the media gallery inserts it (resolve with `getImageUrlByPath()`) |
+| `link` | A page, category or product, or a typed URL; "Open in a new tab" | e.g. `category:12` or `blank:url:https://example.com` — see [Links](#links) |
 | `product` | Product chooser grid | Product **ID** — see below |
 | `category` | Category tree with search | Category **ID**, e.g. `12` — see below |
 | `row` | List of the rows of another rows table of the widget | Row **ID**, e.g. `r3f9a1c2b5d` — see below |
@@ -228,7 +237,7 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 
 ##### One or several
 
-A `select`, `product`, `category` or `row` field takes one value, or several with `multiple`:
+A `select`, `product`, `category`, `row` or `image` field takes one value, or several with `multiple`:
 
 ```php
 'category' => ['label' => 'Category', 'type' => 'category'],
@@ -241,10 +250,11 @@ saved values still work; when it is taken away, rows with several saved values n
 
 Notes:
 
-- `text` and `textarea` are built in; `select`, `image`, `product`, `category`, `row`, `wysiwyg` and `colorpicker` are registered as custom field types in `etc/adminhtml/di.xml` (the `customFields` argument of `Block\Adminhtml\Renderer\Repeatable`). Third-party modules can register additional types through the same DI argument — each entry pairs a `type` name with a JS component and a `.phtml` partial; an entry with `variant` `multiple` is used for the fields of that type with `multiple`. The component (see `view/adminhtml/web/js/rows.js`) is a function `(htmlId, uniqId, control, parameterName, data, index, isModal, modal)`, called for every row added to the table and every time the "Edit Row" modal opens (`isModal` true); `control[<customFields item name>]` lists the row fields of its type. Listeners on `window` should be registered once per table: `mageos_row_modal_edit_<htmlId>` (`{modal, data, index}`, the modal's form is rendered, before it opens: the place to set its values, so nothing entered meanwhile is overwritten) and `mageos_row_modal_update_customfields_<htmlId>` (the modal was saved; since 2.0 it is no longer removed after each save).
+- `text` and `textarea` are built in; `select`, `toggle`, `link`, `image`, `product`, `category`, `row`, `wysiwyg` and `colorpicker` are registered as custom field types in `etc/adminhtml/di.xml` (the `customFields` argument of `Block\Adminhtml\Renderer\Repeatable`). Third-party modules can register additional types through the same DI argument — each entry pairs a `type` name with a JS component and a `.phtml` partial; an entry with `variant` `multiple` is used for the fields of that type with `multiple`. The component (see `view/adminhtml/web/js/rows.js`) is a function `(htmlId, uniqId, control, parameterName, data, index, isModal, modal)`, called for every row added to the table and every time the "Edit Row" modal opens (`isModal` true); `control[<customFields item name>]` lists the row fields of its type. Listeners on `window` should be registered once per table: `mageos_row_modal_edit_<htmlId>` (`{modal, data, index}`, the modal's form is rendered, before it opens: the place to set its values, so nothing entered meanwhile is overwritten) and `mageos_row_modal_update_customfields_<htmlId>` (the modal was saved; since 2.0 it is no longer removed after each save).
 - **`select`**: see [Options](#options).
 - **`product`**: "Add Products" below the table opens the product grid with checkboxes and adds a row for each ticked product, in the order they were ticked (products already in the rows can't be ticked; with several `product` fields it fills the first). The admin renderer adds the display keys `<field>_sku`, `<field>_name` and `<field>_image` to the row list (all products of the table in one query). On the frontend, load the product from the stored ID; `ViewModel\ProductData::getProductById()` does this and sets the image URLs `mageos_main_image`, `mageos_swatch_image`, `mageos_small_image` and `mageos_thumb_image` on the product (pass the keys you need as the second argument, e.g. `['mageos_small_image']`, to resize only those).
 - **`product`** with `multiple`: on the frontend, `ViewModel\ProductData::getProductsByIds($row['products'] ?? '')` loads them in the stored order (same image keys and second argument as above) and skips deleted ones; like `getProductById()` it also gives disabled products and those not visible in the catalog, so check them before printing.
+- **`image`** with `multiple`: images are added one at a time from the media gallery. On the frontend, `$block->getImageUrls($row['images'] ?? '')` gives their URLs in order.
 - **`category`**: ticking a category doesn't tick its subcategories; disabled categories can be selected (shown lighter), root categories can't. On the frontend, `ViewModel\CategoryData::getCategoryById((int)($row['category'] ?? 0))` and `getCategoriesByIds($row['categories'] ?? '')` load them for the current store view, in the stored order and without deleted ones; check `$category->getIsActive()` before printing.
 
 #### Options
@@ -268,7 +278,9 @@ protected $rows = [
 - These two source models are part of the module. `ProductAttributes` gives the codes of the dropdown, swatch and multiple
   select attributes added to the shop (not Magento's own, such as the tax class), `ProductAttributeValues` the option IDs of the
   selected one.
-- Without `multiple` one value can be selected (add `searchable` for the list with a search). The first field can't have `multiple`.
+- Each field has its own control: a dropdown, the list with a search (`searchable`), or the list with checkboxes (`multiple`). For
+  example a dropdown for the first field and the list for the second, when some of its values have many options. The first field
+  can't have `multiple`.
 - Selecting something else in the first field clears the second one. A third field can depend on the second.
 - The source model of a field with `depends_on` implements `MageOS\AdvancedWidget\Api\DependentOptionSourceInterface`:
 
@@ -287,10 +299,90 @@ protected $rows = [
 - An option that was deleted is shown as "not found" and kept until another one is selected.
 - On the frontend, `explode(',', $row['values'])` gives the values of a field with `multiple`; check for an empty string first.
 
+#### Showing a field only when it is needed
+
+```php
+'media' => ['label' => 'Media', 'type' => 'select', 'options' => ['photo' => 'Photo', 'video' => 'Video'], 'default' => 'photo'],
+'video_url' => ['label' => 'Video URL', 'type' => 'text', 'required' => true, 'visible_if' => ['media' => 'video']],
+'has_button' => ['label' => 'Button', 'type' => 'toggle'],
+'button_text' => ['label' => 'Button text', 'type' => 'text', 'visible_if' => ['has_button' => true]],
+```
+
+- An array means any of these values: `'visible_if' => ['media' => ['photo', 'video']]`. With several fields all of them must
+  match. For a field with `multiple` one of its values is enough.
+- In the rows table the cell of a hidden field is empty; the column stays.
+- A hidden field is not validated, also not when it is `required`. A field that depends on a hidden field is hidden too.
+- The value of a hidden field is kept, so nothing is lost when an editor switches back. Check the other field in the template:
+  `($row['media'] ?? '') === 'video'`.
+
+#### Validation
+
+`validate` takes any rule of Magento's `mage/validation`; a rule with a parameter is written as `rule => parameter`:
+
+```php
+'url' => ['label' => 'URL', 'type' => 'text', 'validate' => ['validate-url']],
+'code' => ['label' => 'Code', 'type' => 'text', 'validate' => ['pattern' => '^[A-Z]{3}$', 'maxlength' => 3],
+    'validate_message' => 'Enter three capital letters.'],
+```
+
+For your own rule, write a script that adds it and register the script under the name of the rule in `etc/adminhtml/di.xml`:
+
+```js
+// Vendor_Module/view/adminhtml/web/js/hashtag.js
+define(['jquery', 'mage/translate', 'mage/validation'], function ($, $t) {
+    'use strict';
+
+    $.validator.addMethod('my-hashtag', function (value, element, length) {
+        return value === '' || /^#\w+$/.test(value) && value.length <= length;
+    }, $t('Start with # and use up to {0} characters.'));
+});
+```
+
+```xml
+<type name="MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Repeatable">
+    <arguments>
+        <argument name="validationRules" xsi:type="array">
+            <item name="my-hashtag" xsi:type="string">Vendor_Module/js/hashtag</item>
+        </argument>
+    </arguments>
+</type>
+```
+
+```php
+'tag' => ['label' => 'Tag', 'type' => 'text', 'validate' => ['my-hashtag' => 20]],
+```
+
+The script is loaded when a field uses the rule. A rule that doesn't exist is ignored, with an error in the browser console.
+The rules are checked in the form only: escape values in the template as always.
+
+#### Links
+
+A `link` field replaces a text field for a URL. The link to a page, category or product keeps working when its URL key changes.
+
+```php
+// the rows class
+'link' => ['label' => 'Link', 'type' => 'link'],
+'link_text' => ['label' => 'Link text', 'type' => 'text'],
+```
+
+```php
+<?php $url = $linkData->getUrl($row['link'] ?? ''); // MageOS\AdvancedWidget\ViewModel\LinkData ?>
+<?php if ($url !== ''): ?>
+    <a href="<?= $escaper->escapeUrl($url) ?>"
+       <?php if ($linkData->isNewTab($row['link'] ?? '')): ?>target="_blank" rel="noopener"<?php endif; ?>>
+        <?= $escaper->escapeHtml($row['link_text'] ?? '') ?></a>
+<?php endif; ?>
+```
+
+- `getUrl()` is empty when there is nothing to link to in the current store view: the page, category or product was deleted or
+  disabled, belongs to another store, or the product is not visible on its own.
+- A typed URL can start with `http:`, `https:`, `mailto:` or `tel:`; other schemes (`javascript:`) give an empty string. A path
+  without a slash in front (`sale.html`) is one of the current store.
+
 #### Required fields
 
-When a required field is empty, saving scrolls to it. A field that is only in the "Edit Row" modal (`preview` is `false`) is
-named in a message on its row, which opens the modal at that field. A message above the rows says that fields are empty.
+When a required field is empty or a value breaks a rule, saving scrolls to it. A field that is only in the "Edit Row" modal (`preview` is `false`) is
+named in a message on its row, which opens the modal at that field. A message above the rows says so too.
 
 #### Linking rows
 
@@ -362,6 +454,7 @@ Available helpers:
 | `getLinkedRows($source, $ids)` | The rows a `row` field links to: `$source` is the repeatable parameter, `$ids` the value of the field. In the stored order, without deleted rows |
 | `getRepeatableFieldAsObject($name)` | Same rows as `DataObject`s (`$item->getTitle()`) |
 | `getImageUrl($field)` / `getImageUrlByPath($path)` | Resolve a stored media-relative path into a full media URL |
+| `getImageUrls($paths)` | The same for all images of an `image` row field with `multiple` |
 | `getPreparedUrl($url)` | A link value for `href`: absolute URLs, `mailto:`/`tel:`, `//host`, `#anchor` and `?query` links stay as typed; a relative path (`about-us`, `/gear/bags.html?x=1`) becomes a store URL with the exact path |
 | `getPreparedDescription($field)` | Replace `\EOL` markers with `<br />` |
 

@@ -24,6 +24,7 @@ For developers who change the rows table or add a field type. Using the fields i
 | item name | `control[<item name>]` lists the row fields of this type in the component |
 | `type` | The `type` a row field declares |
 | `component` | The RequireJS component, called for every row and for the "Edit Row" modal |
+| `variant` | `multiple` or `searchable`: the entry is for fields with this key |
 | `template` | The input, used in the table and in the modal (`isModal`) |
 | `dataTmpl` | Suffixes of display keys the template prints (`product`: `_name`, `_sku`, `_image`) |
 | `mainFormHtmlBlock` | A block printed once per table (the grid of `product`) |
@@ -35,6 +36,7 @@ Rules for a component:
 - Set the modal's values on `mageos_row_modal_edit_<htmlId>`, before the modal opens. The call with `isModal` comes after
   the opening animation and would overwrite what was entered meanwhile.
 - Register listeners on `window` once per table.
+- Trigger `change` on the input when its value changes: `visible_if` listens to it.
 - Don't use the class `action-delete` inside a row: `rows.js` deletes the row on a click on it.
 
 ## One or several
@@ -61,6 +63,27 @@ the same way). Each has its own component; `Repeatable::getVariant()` chooses it
   first, then `mageosParentWritten` draws the fields.
 - A saved value that is not in the options is added to the select, so it isn't lost when the widget is saved.
 - `js/row-selection.js` draws 200 entries at most; the search looks through all of them.
+
+## Hidden fields and validation
+
+After a row is added or written, when the modal's form is rendered, and on every `change`, `rows.js` runs two scripts on the row
+or the form:
+
+1. `js/visible-if.js` puts the class `mageos-field-hidden` on the fields whose `visible_if` isn't true.
+2. `js/row-validation.js` gives the inputs their `validate` rules, and takes the rules and the rule classes (`required-entry`)
+   away from hidden ones.
+
+The rules are jQuery data (`rule<Rule>`, `msg<Rule>`), not the attribute `data-validate`: the widget forms start the validator
+with their own options, and only some of them read that attribute or skip `ignore-validate`.
+
+`default` values are in `newRow` of the config. Only "Add Row" and "Add Products" use it.
+
+## Links
+
+The value is one string, `[blank:]<type>:<target>`, read by `Model\LinkParser`. `js/field/link.js` draws the field from this value
+and changes it, so the table and the modal need nothing else. A type without a target (`category:`) breaks the rule
+`mageos-link` and can't be saved. The names come with the rows (`<field>_items`), those of CMS pages from `cmsPages` in the config
+(`Model\PageList`, only when the widget has a link field).
 
 ## Required fields
 
@@ -119,6 +142,12 @@ except the dropdown and the field with one product. For another type of entity, 
 `field/selection.phtml` as the template (add the button label there), and give the list its data as `<field>_items`
 (`{id, name, detail, image}`) in `Repeatable::getValues()`.
 
+## Images
+
+With `multiple` the component is `js/field/multiple-image.js`, also built by `js/field/selection-list.js`. The media gallery writes
+the chosen path into an input, so it gets a hidden one of its own, and its path is added to the list. A comma in a path is stored
+as `%2C`. `js/field/image-value.js` reads what the gallery writes, for one and for several images.
+
 ## Linked rows
 
 | | One | `multiple` |
@@ -140,5 +169,7 @@ except the dropdown and the field with one product. For another type of entity, 
 
 `Test/Unit/Block/Adminhtml/Renderer/RepeatableTest.php` (values for the form), `Test/Unit/ViewModel` (storefront helpers),
 `Test/Integration/RowsFieldTest.php` (the rendered table, select options and the grid), `Test/Integration/FieldOptionsTest.php`
-(options and their request), `Test/Integration/CategoryListTest.php` (the tree), `Test/Unit/Block/Widgets/AbstractColumnsTest.php` (linked rows). The scripts have no automated test in this repository: try a change in both forms, Content > Widgets and the CMS Widget element of Page Builder, in the table and in
+(options and their request), `Test/Integration/CategoryListTest.php` (the tree),
+`Test/Unit/Model/LinkParserTest.php` and `Test/Integration/LinkDataTest.php` (links), `Test/Unit/Block/Widgets/AbstractColumnsTest.php`
+(linked rows, images). The scripts have no automated test in this repository: try a change in both forms, Content > Widgets and the CMS Widget element of Page Builder, in the table and in
 "Edit Row".

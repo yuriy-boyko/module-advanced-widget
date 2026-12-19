@@ -236,6 +236,21 @@ class AbstractColumnsTest extends TestCase
     }
 
     /**
+     * Test the images of a field with `multiple`: in order, without empty ones, a comma in a path is stored as %2C
+     */
+    public function testSeveralImageUrls(): void
+    {
+        $block = $this->block([]);
+
+        $this->assertSame(
+            ['https://shop.test/media/wysiwyg/b.jpg', 'https://shop.test/media/wysiwyg/a%2Cc.jpg'],
+            $block->getImageUrls('wysiwyg/b.jpg,,wysiwyg/a%2Cc.jpg')
+        );
+        $this->assertSame([], $block->getImageUrls(''));
+        $this->assertSame([], $block->getImageUrls(null));
+    }
+
+    /**
      * Link values
      *
      * @return array<string, array<int, mixed>>

@@ -38,7 +38,7 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   transparency when they are saved again. Templates that print the value need no change; code that parses the exact
   string must accept both forms (with and without spaces, `rgb()` for opaque colours).
 - **Constructors:** `Block\Adminhtml\Renderer\Repeatable` (no request, product repository or JSON serializer;
-  `FieldValue`, `CategoryList` and `FieldOptions` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
+  `FieldValue`, `CategoryList`, `FieldOptions`, `LinkParser` and `PageList` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
   `ViewModel\ProductData` (a `LoggerInterface`) changed; subclasses or
   `di.xml` arguments that pass them must follow. `Repeatable::getWysiwygConfig()` returns an array.
 - **Plugins:** `WysiwygImagePlugin::aroundGetImageHtmlDeclaration()` was removed and `aroundGetOnInsertUrl()` is now
@@ -56,10 +56,16 @@ A major version: widget templates and code built on 1.x may need changes (see "U
 - Frontend helpers in `Block\Widgets\AbstractColumns` for text and HTML parameters: `getText()`, `getTextWithBreaks()`, `getHtml()` (sanitized with HTMLPurifier against a configurable allow-list), and `getRowText()` / `getRowHtml()` for row values. They remove the HTML escaping a value can arrive with (the Page Builder "CMS Widget" element escapes parameters, and Page Builder escapes the stored directive again), so HTML from WYSIWYG fields renders as HTML.
 - "Add Products" below a rows table with a `product` field: tick several products in the product grid (the selection is
   kept while filtering and changing page) and add a row for each. Products already in the rows can't be ticked.
-- `multiple` for `product`, `select`, `category` and `row` row fields: several can be selected instead of one, in a list with
+- `multiple` for `product`, `select`, `category`, `row` and `image` row fields: several can be selected instead of one, in a list with
   checkboxes and a search, reordered by dragging. Stored in order (`12,45,7`); `ViewModel\ProductData::getProductsByIds()` loads
   several products.
 - Row field type `category`: selected in the category tree (search by name or ID). `ViewModel\CategoryData` loads it.
+- Row field type `link`: a page, category, product or URL, and whether it opens in a new tab. `ViewModel\LinkData` gives the URL.
+- Row field type `toggle`: a Yes/No switch.
+- `default` for row fields of every type: the value in a new row.
+- `visible_if` for row fields: shown only when other fields of the row have certain values.
+- `validate` and `validate_message` for row fields: Magento's validation rules, or own ones (`validationRules` in `di.xml`).
+- `AbstractColumns::getImageUrls()` for `image` row fields with `multiple`.
 - Row field type `row`: a link to a row of another repeatable parameter of the widget (items that belong to filter values, for
   example). `AbstractColumns::getLinkedRows()` gives the linked rows. For this, every row now has an ID that doesn't change, in
   `_id`; rows saved before get it the next time the widget is edited and saved.

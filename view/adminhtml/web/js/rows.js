@@ -27,13 +27,15 @@ define([
     'MageOS_AdvancedWidget/js/product-selection',
     'MageOS_AdvancedWidget/js/form-errors',
     'MageOS_AdvancedWidget/js/field/field-options',
+    'MageOS_AdvancedWidget/js/visible-if',
+    'MageOS_AdvancedWidget/js/row-validation',
     'Magento_Ui/js/modal/modal',
     'jquery-ui-modules/sortable',
     'mage/validation',
     'prototype',
     'mage/adminhtml/form',
     'mage/adminhtml/browser'
-], function ($, mageTemplate, $t, require, productSelection, formErrors, fieldOptions) {
+], function ($, mageTemplate, $t, require, productSelection, formErrors, fieldOptions, visibleIf, rowValidation) {
     'use strict';
 
     /**
@@ -66,6 +68,8 @@ define([
             rowTemplate = mageTemplate(config.rowTemplate),
             editTemplate = mageTemplate(config.editTemplate),
             components = [],
+            showFields = visibleIf($.isArray(config.visibleIf) ? {} : config.visibleIf),
+            setRules = rowValidation(config.validation),
             // the row open in the "Edit Row" modal: {data, index}
             editing = null,
             control;
@@ -116,8 +120,18 @@ define([
                 values[field + '_sku'] = product.sku;
                 values[field + '_name'] = product.name;
                 values[field + '_image'] = product.image;
-                control.addItem(values);
+                control.addItem($.extend({}, config.newRow, values));
             });
+        }
+
+        /**
+         * Shows and hides the fields with `visible_if` and gives the visible ones their `validate` rules
+         *
+         * @param {jQuery} $scope a row of the table or the form of the modal
+         */
+        function refreshFields($scope) {
+            showFields($scope);
+            setRules($scope);
         }
 
         /**
@@ -170,6 +184,8 @@ define([
             mediaUrl: config.mediaUrl,
             productGridUrl: config.productGridUrl,
             categoryTreeUrl: config.categoryTreeUrl,
+            // for link fields (js/field/link.js)
+            cmsPages: config.cmsPages,
             optionsUrl: config.optionsUrl,
             // where the options of select fields come from (js/field/field-options.js)
             fieldOptions: $.isArray(config.fieldOptions) ? {} : config.fieldOptions,
@@ -186,6 +202,7 @@ define([
                 data._id = rowId(data._id);
                 $container.append(rowTemplate({data: data}));
                 callComponents(data, data.index, false, null);
+                refreshFields($container.children('tr').last());
                 this.nextIndex++;
                 $container.trigger('mageosRowsChange');
 
@@ -214,6 +231,7 @@ define([
                 $editor.children('form').mage('validation', {});
                 formErrors($editor.children('form'));
                 $(window).trigger('mageos_row_modal_edit_' + htmlId, {modal: $editor, data: data, index: index});
+                refreshFields($editor.children('form'));
                 $editor.modal('openModal');
 
                 return false;
@@ -226,7 +244,8 @@ define([
              * @param {jQuery} $form
              */
             updateItem: function (index, $form) {
-                var values = {parameterName: config.parameterName, index: index};
+                var values = {parameterName: config.parameterName, index: index},
+                    $row;
 
                 $form.find('input, select, textarea').each(function () {
                     var field = fieldOf($(this).data('name'));
@@ -249,10 +268,12 @@ define([
                     $input.trigger({type: 'changeValue', value: value});
                 });
                 $(window).trigger('mageos_row_modal_update_customfields_' + htmlId, {detail: values});
-                // the modal only saves valid values
-                $container.children('tr').filter(function () {
+                $row = $container.children('tr').filter(function () {
                     return $(this).attr('data-id') === String(index);
-                }).find('.mageos-row-error, label.mage-error').remove().end().find('.mage-error').removeClass('mage-error');
+                });
+                refreshFields($row);
+                // the modal only saves valid values
+                $row.find('.mageos-row-error, label.mage-error').remove().end().find('.mage-error').removeClass('mage-error');
                 $container.trigger('mageosRowsChange');
             },
 
@@ -275,13 +296,16 @@ define([
             .on('click', '.mageos-rows-edit, .mageos-rows-edit-invalid', function () {
                 return control.editItem($(this).closest('tr'));
             })
-            .sortable({handle: '.order-handle', axis: 'y'});
+            .add($editor).on('change', 'input, select, textarea', function () {
+                refreshFields($(this).closest('tr[data-id], form'));
+            });
+        $container.sortable({handle: '.order-handle', axis: 'y'});
         formErrors($field.closest('form'));
         fieldOptions.watch(htmlId, config.editorId, control);
 
         require(config.components.map(function (component) {
             return component.component;
-        }), function () {
+        }).concat(config.validation.scripts), function () {
             var loaded = arguments;
 
             config.components.forEach(function (component, i) {
@@ -292,7 +316,7 @@ define([
                 control.addItem(row);
             });
             $field.find('.col-actions-add button').not('.mageos-rows-add-products').on('click', function () {
-                return control.addItem();
+                return control.addItem(config.newRow);
             });
             if (config.addProductsField) {
                 $field.find('.mageos-rows-add-products').on('click', productSelection({

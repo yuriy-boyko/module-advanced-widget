@@ -9,7 +9,7 @@ use Magento\Catalog\Model\ResourceModel\Category\CollectionFactory;
 use Magento\Store\Model\Store;
 
 /**
- * The categories for the category and categories row fields of the admin: the tree to choose from
+ * The categories for the category row fields of the admin: the tree to choose from
  * (js/category-selection.js) and the name and path of the chosen ones. Names are those of the default scope ("All Store
  * Views").
  */
