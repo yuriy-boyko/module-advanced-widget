@@ -135,14 +135,14 @@ class RepeatableTest extends TestCase
     }
 
     /**
-     * Test a products field gives the list of its products, in order, and keeps the stored ids
+     * Test a product field with `multiple` gives the list of its products, in order, and keeps the stored ids
      */
     public function testProductsFieldGivesTheListOfItsProducts(): void
     {
         $values = $this->renderer(
             [['items' => '999,1', 'title' => 'row'], ['items' => '', 'title' => 'empty']],
             [
-                'items' => ['label' => 'Products', 'type' => 'products'],
+                'items' => ['label' => 'Products', 'type' => 'product', 'multiple' => true],
                 'title' => ['label' => 'Title', 'type' => 'text'],
             ]
         )->getValues();
@@ -161,7 +161,7 @@ class RepeatableTest extends TestCase
     }
 
     /**
-     * Test category and categories fields give the list of their categories, in order
+     * Test category fields give the list of their categories, in order
      */
     public function testCategoryFieldsGiveTheListOfTheirCategories(): void
     {
@@ -169,7 +169,7 @@ class RepeatableTest extends TestCase
             [['one' => '4', 'many' => '99,4', 'title' => '4']],
             [
                 'one' => ['label' => 'Category', 'type' => 'category'],
-                'many' => ['label' => 'Categories', 'type' => 'categories'],
+                'many' => ['label' => 'Categories', 'type' => 'category', 'multiple' => true],
                 'title' => ['label' => 'Title', 'type' => 'text'],
             ]
         )->getValues();

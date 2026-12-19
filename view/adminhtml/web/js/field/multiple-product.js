@@ -1,5 +1,5 @@
 /**
- * Products fields of a rows table: several products in one row, selected in the product grid with checkboxes
+ * Product fields with `multiple` of a rows table: several products in one row, selected in the product grid with checkboxes
  */
 define([
     'mage/translate',
@@ -9,7 +9,7 @@ define([
     'use strict';
 
     return selectionList({
-        type: 'productsFields',
+        type: 'multipleProductFields',
         buttonLabel: $t('Select Products'),
         removeLabel: $t('Delete product'),
         notFoundLabel: $t('Product ID %1 not found'),

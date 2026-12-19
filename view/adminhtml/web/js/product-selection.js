@@ -1,6 +1,6 @@
 /**
  * The product grid with checkboxes, as a slide-out, to select several products: for "Add Products" of a rows table (a
- * row for each product, see js/rows.js) and for the products fields of its rows (js/field/products.js). The products
+ * row for each product, see js/rows.js) and for its product fields with `multiple` (js/field/multiple-product.js). The products
  * are given in the order they were ticked.
  *
  * The grid is requested each time the slide-out opens and removed when it closes, so the widget form loads no extra

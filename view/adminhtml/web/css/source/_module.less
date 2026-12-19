@@ -6,6 +6,7 @@
 
 @mageos-aw-icon__color: #7f7c7a;
 @mageos-aw-error__border-color: #f00;
+@mageos-aw-row-error__color: #e22626;
 @mageos-aw-edit__color: #514943;
 @mageos-aw-edit-hover__color: #303030;
 @mageos-aw-selection__background: #fff;
@@ -102,8 +103,36 @@
     }
 }
 
+//  Above the rows, when the form can't be saved
+.repeatable_widget > .mageos-rows-error {
+    clear: both;
+    margin: 0;
+}
+
+//  Below them: the fields of the row that are wrong and only shown in the modal
+.mageos-row-error {
+    &,
+    &:hover,
+    &:focus {
+        background: none;
+        border: 0;
+        box-shadow: none;
+        color: @mageos-aw-row-error__color;
+        cursor: pointer;
+        display: block;
+        font-size: 1.2rem;
+        font-weight: 400;
+        margin: 10px 0 0;
+        max-width: 180px;
+        padding: 0;
+        text-align: left;
+        text-decoration: underline;
+        white-space: normal;
+    }
+}
+
 //
-//  List of a products, category or categories field
+//  List of the selected products, categories, rows or options of a field
 //  _____________________________________________
 
 .mageos-selection-list {
@@ -162,7 +191,7 @@
 }
 
 //
-//  Category tree of a category or categories field
+//  Category tree of a category field
 //  _____________________________________________
 
 .mageos-category-selection {
@@ -172,7 +201,7 @@
 }
 
 //
-//  Rows to link to in a row or rows field
+//  Rows to link to in a row field
 //  _____________________________________________
 
 .mageos-row-choices {
@@ -196,6 +225,9 @@
         width: 100%;
         &.mageos-row-choice-selected {
             font-weight: 600;
+        }
+        small {
+            display: block;
         }
     }
 }

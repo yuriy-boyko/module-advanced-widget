@@ -45,7 +45,7 @@ writing Page Builder UI components.
 - **Row field types**: `text`, `textarea`, `select`, `image` (media gallery), `product` (product chooser grid; the row
   shows the product's image, name and SKU), `wysiwyg` and `colorpicker`; more can be registered through DI.
 - **Row editor**: fields marked `preview` are edited in the rows table, the others in an "Edit Row" form per row.
-- **Validation and help**: required row fields are checked before the widget is saved; each field can have a
+- **Validation and help**: required row fields are checked before the widget is saved, and the first wrong one is shown; each field can have a
   description, shown as a tooltip or a note.
 - **Widget parameter fields**: image picker, textarea, WYSIWYG editor and title separators to group the form.
 - **Works everywhere widgets do**: CMS pages and blocks, the "Insert Widget" button of any editor, widget instances
@@ -203,10 +203,13 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 | `required` | Adds admin-side validation on the row |
 | `preview` | `true` → editable directly in the collapsed row list; `false` → only in the row's edit modal |
 | `description` | Tooltip text next to the field (a note in the edit modal). Simple formatting tags and links work (`<strong>`, `<em>`, `<br>`, `<code>`, `<a href>`, ...); everything else is escaped or removed |
+| `multiple` | `select`, `product`, `category` and `row` types only: `true` → several can be selected instead of one — see [One or several](#one-or-several) |
 | `options` | `select` type only: `value => label` map; an array of them is a group (`'Group' => [value => label]`) |
 | `source_model` | `select` type only, instead of `options`: a class that implements `Magento\Framework\Data\OptionSourceInterface` |
-| `source` | `row` and `rows` types only: the name of the repeatable parameter whose rows can be linked |
-| `source_label` | `row` and `rows` types only: the field of the linked rows shown as their name (a `text`, `textarea` or `select` field; default: the first `text` field) |
+| `searchable` | `select` type only: `true` → the options open in a list with a search instead of a dropdown, for long lists (with `multiple` they always do) |
+| `depends_on` | `select` type only: the `select` field of the same row the options depend on (one without `multiple`) — see [Options](#options) |
+| `source` | `row` type only: the name of the repeatable parameter whose rows can be linked |
+| `source_label` | `row` type only: the field of the linked rows shown as their name (a `text`, `textarea` or `select` field; default: the first `text` field) |
 | `default` | Starting color for a `colorpicker` field, e.g. `#FF0000` or `rgba(0,0,0,1)`; falls back to `#FFFFFF` |
 
 #### Row field types
@@ -218,50 +221,88 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 | `select` | Dropdown built from the `options` map or a `source_model` — see below | The selected option value |
 | `image` | Media gallery browser button | Image path as the media gallery inserts it (resolve with `getImageUrlByPath()`) |
 | `product` | Product chooser grid | Product **ID** — see below |
-| `products` | Product grid with checkboxes; the selected products as a list to reorder (drag) or remove | Product **IDs** in order, e.g. `12,45,7` — see below |
 | `category` | Category tree with search | Category **ID**, e.g. `12` — see below |
-| `categories` | Category tree with checkboxes and search; the selected categories as a list to reorder (drag) or remove | Category **IDs** in order, e.g. `12,45,7` — see below |
 | `row` | List of the rows of another rows table of the widget | Row **ID**, e.g. `r3f9a1c2b5d` — see below |
-| `rows` | The same list with checkboxes; the linked rows as a list to reorder (drag) or remove | Row **IDs** in order, e.g. `r3f9a1c2b5d,r77d0e41a02` — see below |
 | `wysiwyg` | TinyMCE editor in the row modal | HTML string (print with `getRowHtml()`) |
 | `colorpicker` | Magento's colour picker (Spectrum, as in Page Builder): palette, recent colours, transparency slider; starting color set via the row's `default` key | CSS color string: `rgb(255, 255, 255)`, or `rgba(0, 0, 0, 0.35)` with transparency (values saved by 1.x, e.g. `rgba(255,255,255,1)`, stay valid) |
 
+##### One or several
+
+A `select`, `product`, `category` or `row` field takes one value, or several with `multiple`:
+
+```php
+'category' => ['label' => 'Category', 'type' => 'category'],
+'categories' => ['label' => 'Categories', 'type' => 'category', 'multiple' => true],
+```
+
+Several are ticked in a list, tree or grid with a search, and shown as a list to reorder (drag) or remove. Their values are stored
+in order, separated by commas, e.g. `12,45,7` (so an option value can't contain a comma). `multiple` can be added to a field later, its
+saved values still work; when it is taken away, rows with several saved values need a new selection.
+
 Notes:
 
-- `text` and `textarea` are built in; `select`, `image`, `product`, `products`, `category`, `categories`, `row`, `rows`, `wysiwyg` and `colorpicker` are registered as custom field types in `etc/adminhtml/di.xml` (the `customFields` argument of `Block\Adminhtml\Renderer\Repeatable`). Third-party modules can register additional types through the same DI argument — each entry pairs a `type` name with a JS component and a `.phtml` partial. The component (see `view/adminhtml/web/js/rows.js`) is a function `(htmlId, uniqId, control, parameterName, data, index, isModal, modal)`, called for every row added to the table and every time the "Edit Row" modal opens (`isModal` true); `control[<customFields item name>]` lists the row fields of its type. Listeners on `window` should be registered once per table: `mageos_row_modal_edit_<htmlId>` (`{modal, data, index}`, the modal's form is rendered, before it opens: the place to set its values, so nothing entered meanwhile is overwritten) and `mageos_row_modal_update_customfields_<htmlId>` (the modal was saved; since 2.0 it is no longer removed after each save).
-- **`select`** with a `source_model`: any Magento source model works, as for `source_model` in `widget.xml`, e.g.
-  `'source_model' => \Magento\Cms\Model\Config\Source\Page::class`. For the options of a product attribute, write one:
+- `text` and `textarea` are built in; `select`, `image`, `product`, `category`, `row`, `wysiwyg` and `colorpicker` are registered as custom field types in `etc/adminhtml/di.xml` (the `customFields` argument of `Block\Adminhtml\Renderer\Repeatable`). Third-party modules can register additional types through the same DI argument — each entry pairs a `type` name with a JS component and a `.phtml` partial; an entry with `variant` `multiple` is used for the fields of that type with `multiple`. The component (see `view/adminhtml/web/js/rows.js`) is a function `(htmlId, uniqId, control, parameterName, data, index, isModal, modal)`, called for every row added to the table and every time the "Edit Row" modal opens (`isModal` true); `control[<customFields item name>]` lists the row fields of its type. Listeners on `window` should be registered once per table: `mageos_row_modal_edit_<htmlId>` (`{modal, data, index}`, the modal's form is rendered, before it opens: the place to set its values, so nothing entered meanwhile is overwritten) and `mageos_row_modal_update_customfields_<htmlId>` (the modal was saved; since 2.0 it is no longer removed after each save).
+- **`select`**: see [Options](#options).
+- **`product`**: "Add Products" below the table opens the product grid with checkboxes and adds a row for each ticked product, in the order they were ticked (products already in the rows can't be ticked; with several `product` fields it fills the first). The admin renderer adds the display keys `<field>_sku`, `<field>_name` and `<field>_image` to the row list (all products of the table in one query). On the frontend, load the product from the stored ID; `ViewModel\ProductData::getProductById()` does this and sets the image URLs `mageos_main_image`, `mageos_swatch_image`, `mageos_small_image` and `mageos_thumb_image` on the product (pass the keys you need as the second argument, e.g. `['mageos_small_image']`, to resize only those).
+- **`product`** with `multiple`: on the frontend, `ViewModel\ProductData::getProductsByIds($row['products'] ?? '')` loads them in the stored order (same image keys and second argument as above) and skips deleted ones; like `getProductById()` it also gives disabled products and those not visible in the catalog, so check them before printing.
+- **`category`**: ticking a category doesn't tick its subcategories; disabled categories can be selected (shown lighter), root categories can't. On the frontend, `ViewModel\CategoryData::getCategoryById((int)($row['category'] ?? 0))` and `getCategoriesByIds($row['categories'] ?? '')` load them for the current store view, in the stored order and without deleted ones; check `$category->getIsActive()` before printing.
+
+#### Options
+
+`source_model` takes any Magento source model, as in `widget.xml`, e.g.
+`'source_model' => \Magento\Cms\Model\Config\Source\Page::class`. With `depends_on` the options depend on another field of
+the row. For example a product attribute, and some of its values:
+
+```php
+use MageOS\AdvancedWidget\Model\Source\ProductAttributes;
+use MageOS\AdvancedWidget\Model\Source\ProductAttributeValues;
+
+protected $rows = [
+    'attribute' => ['label' => 'Attribute', 'type' => 'select', 'searchable' => true,
+        'source_model' => ProductAttributes::class],
+    'values' => ['label' => 'Values', 'type' => 'select', 'multiple' => true, 'depends_on' => 'attribute',
+        'source_model' => ProductAttributeValues::class],
+];
+```
+
+- These two source models are part of the module. `ProductAttributes` gives the codes of the dropdown, swatch and multiple
+  select attributes added to the shop (not Magento's own, such as the tax class), `ProductAttributeValues` the option IDs of the
+  selected one.
+- Without `multiple` one value can be selected (add `searchable` for the list with a search). The first field can't have `multiple`.
+- Selecting something else in the first field clears the second one. A third field can depend on the second.
+- The source model of a field with `depends_on` implements `MageOS\AdvancedWidget\Api\DependentOptionSourceInterface`:
 
   ```php
-  class Color implements \Magento\Framework\Data\OptionSourceInterface
+  class Regions implements DependentOptionSourceInterface
   {
-      public function __construct(private readonly \Magento\Eav\Model\Config $eavConfig)
+      public function getOptions(string $parentValue): array   // the selected country
       {
-      }
-
-      public function toOptionArray(): array
-      {
-          return $this->eavConfig->getAttribute('catalog_product', 'color')->getSource()->getAllOptions();
+          return $parentValue === 'IT' ? [['value' => 'MI', 'label' => 'Milano']] : [];
       }
   }
   ```
 
-  The stored value is the option's value (the option ID for an attribute). An option that was deleted since is shown as
-  "not found" and kept until another one is selected.
-- **`product`**: "Add Products" below the table opens the product grid with checkboxes and adds a row for each ticked product, in the order they were ticked (products already in the rows can't be ticked; with several `product` fields it fills the first). The admin renderer adds the display keys `<field>_sku`, `<field>_name` and `<field>_image` to the row list (all products of the table in one query). On the frontend, load the product from the stored ID; `ViewModel\ProductData::getProductById()` does this and sets the image URLs `mageos_main_image`, `mageos_swatch_image`, `mageos_small_image` and `mageos_thumb_image` on the product (pass the keys you need as the second argument, e.g. `['mageos_small_image']`, to resize only those).
-- **`products`**: several products in one row. On the frontend, `ViewModel\ProductData::getProductsByIds($row['products'] ?? '')` loads them in the stored order (same image keys and second argument as above) and skips deleted ones; like `getProductById()` it also gives disabled products and those not visible in the catalog, so check them before printing.
-- **`category`** and **`categories`**: ticking a category doesn't tick its subcategories; disabled categories can be selected (shown lighter), root categories can't. On the frontend, `ViewModel\CategoryData::getCategoryById((int)($row['category'] ?? 0))` and `getCategoriesByIds($row['categories'] ?? '')` load them for the current store view, in the stored order and without deleted ones; check `$category->getIsActive()` before printing.
+- For the values of one fixed attribute, write a source model that returns
+  `$eavConfig->getAttribute('catalog_product', 'color')->getSource()->getAllOptions()` (`Magento\Eav\Model\Config`).
+- An option that was deleted is shown as "not found" and kept until another one is selected.
+- On the frontend, `explode(',', $row['values'])` gives the values of a field with `multiple`; check for an empty string first.
+
+#### Required fields
+
+When a required field is empty, saving scrolls to it. A field that is only in the "Edit Row" modal (`preview` is `false`) is
+named in a message on its row, which opens the modal at that field. A message above the rows says that fields are empty.
 
 #### Linking rows
 
-Every row has an ID in `_id` (e.g. `r3f9a1c2b5d`) that stays the same when the row is edited or moved. A `row` or `rows`
+Every row has an ID in `_id` (e.g. `r3f9a1c2b5d`) that stays the same when the row is edited or moved. A `row`
 field links to rows of another repeatable parameter of the same widget, for example items that belong to filter values:
 
 ```php
 // the rows class of the parameter "items"; "filter1" is another repeatable parameter of the widget
 protected $rows = [
     'title' => ['label' => 'Title', 'type' => 'text'],
-    'colors' => ['label' => 'Colors', 'type' => 'rows', 'source' => 'filter1', 'source_label' => 'title'],
+    'colors' => ['label' => 'Colors', 'type' => 'row', 'multiple' => true, 'source' => 'filter1',
+        'source_label' => 'title'],
 ];
 ```
 
@@ -318,7 +359,7 @@ Available helpers:
 | `getHtml($field, $sanitize = true)` | An HTML parameter (WYSIWYG), decoded and sanitized, ready to print |
 | `getRepeatableField($name)` | Rows of a repeatable parameter: an array of `field => value` arrays, string values decoded. Rows that can't be decoded give an empty list and a warning in the log instead of an error on the page |
 | `getRowText($row, $key)` / `getRowHtml($row, $key, $sanitize = true)` | The same as `getTextWithBreaks()` / `getHtml()` for a value of a row |
-| `getLinkedRows($source, $ids)` | The rows a `row` or `rows` field links to: `$source` is the repeatable parameter, `$ids` the value of the field. In the stored order, without deleted rows |
+| `getLinkedRows($source, $ids)` | The rows a `row` field links to: `$source` is the repeatable parameter, `$ids` the value of the field. In the stored order, without deleted rows |
 | `getRepeatableFieldAsObject($name)` | Same rows as `DataObject`s (`$item->getTitle()`) |
 | `getImageUrl($field)` / `getImageUrlByPath($path)` | Resolve a stored media-relative path into a full media URL |
 | `getPreparedUrl($url)` | A link value for `href`: absolute URLs, `mailto:`/`tel:`, `//host`, `#anchor` and `?query` links stay as typed; a relative path (`about-us`, `/gear/bags.html?x=1`) becomes a store URL with the exact path |

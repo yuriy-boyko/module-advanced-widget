@@ -25,13 +25,15 @@ define([
     'mage/translate',
     'require',
     'MageOS_AdvancedWidget/js/product-selection',
+    'MageOS_AdvancedWidget/js/form-errors',
+    'MageOS_AdvancedWidget/js/field/field-options',
     'Magento_Ui/js/modal/modal',
     'jquery-ui-modules/sortable',
     'mage/validation',
     'prototype',
     'mage/adminhtml/form',
     'mage/adminhtml/browser'
-], function ($, mageTemplate, $t, require, productSelection) {
+], function ($, mageTemplate, $t, require, productSelection, formErrors, fieldOptions) {
     'use strict';
 
     /**
@@ -143,6 +145,9 @@ define([
                 modalClass: 'repeatable_widget_edit_modal',
                 opened: function () {
                     callComponents(editing.data, editing.index, true, this);
+                    if (editing.isInvalid) {
+                        $editor.children('form').validation('isValid');
+                    }
                 },
                 closed: function () {
                     $(this).html('');
@@ -165,6 +170,9 @@ define([
             mediaUrl: config.mediaUrl,
             productGridUrl: config.productGridUrl,
             categoryTreeUrl: config.categoryTreeUrl,
+            optionsUrl: config.optionsUrl,
+            // where the options of select fields come from (js/field/field-options.js)
+            fieldOptions: $.isArray(config.fieldOptions) ? {} : config.fieldOptions,
             wysiwygConfig: config.wysiwygConfig,
             // index of the next row: never reused, a deleted row's fields are gone but other rows keep their index
             nextIndex: 0,
@@ -198,11 +206,14 @@ define([
                         data[field] = $(this).val();
                     }
                 });
-                editing = {data: data, index: index};
+                // the row has fields the last save refused: the modal shows them
+                editing = {data: data, index: index, isInvalid: $row.find('.mageos-row-error').length > 0};
+                // first: it moves the editor out of the widget form, in which the browser ignores a second <form>
+                createModal();
                 $editor.html(editTemplate({data: data}));
                 $editor.children('form').mage('validation', {});
+                formErrors($editor.children('form'));
                 $(window).trigger('mageos_row_modal_edit_' + htmlId, {modal: $editor, data: data, index: index});
-                createModal();
                 $editor.modal('openModal');
 
                 return false;
@@ -238,6 +249,10 @@ define([
                     $input.trigger({type: 'changeValue', value: value});
                 });
                 $(window).trigger('mageos_row_modal_update_customfields_' + htmlId, {detail: values});
+                // the modal only saves valid values
+                $container.children('tr').filter(function () {
+                    return $(this).attr('data-id') === String(index);
+                }).find('.mageos-row-error, label.mage-error').remove().end().find('.mage-error').removeClass('mage-error');
                 $container.trigger('mageosRowsChange');
             },
 
@@ -257,13 +272,12 @@ define([
             .on('click', '.action-delete', function () {
                 return control.deleteItem($(this).closest('tr'));
             })
-            .on('click', '.mageos-rows-edit', function () {
+            .on('click', '.mageos-rows-edit, .mageos-rows-edit-invalid', function () {
                 return control.editItem($(this).closest('tr'));
             })
             .sortable({handle: '.order-handle', axis: 'y'});
-        $field.closest('form').on('invalid-form.validate', function () {
-            $field.toggleClass('validation-error', $field.find('.mage-error').length > 0);
-        });
+        formErrors($field.closest('form'));
+        fieldOptions.watch(htmlId, config.editorId, control);
 
         require(config.components.map(function (component) {
             return component.component;

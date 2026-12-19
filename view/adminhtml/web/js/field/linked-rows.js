@@ -1,5 +1,5 @@
 /**
- * Row and rows fields of a rows table: links to rows of another rows table of the same widget form. The input keeps the
+ * Row fields of a rows table: links to rows of another rows table of the same widget form. The input keeps the
  * ids of the linked rows (the `_id` every row has, see js/rows.js).
  *
  * The other table is read from the form: a row that was just added can be linked, a changed name shows at once, and
@@ -14,7 +14,7 @@ define([
     'use strict';
 
     /**
-     * @param {jQuery} $input input of a row or rows field
+     * @param {jQuery} $input input of a row field
      * @param {jQuery} $form
      * @returns {jQuery} the rows of the table the field links to
      */

@@ -14,14 +14,15 @@ $htmlName = $block->getData('htmlName');
 $fieldData = $block->getData('fieldData');
 $isModal = $block->getData('isModal');
 $isRequired = isset($fieldData['required']) && $fieldData['required'];
-/** The buttons of the types that use this template (js/field/selection-list.js) */
-$buttonLabels = [
-    'products' => __('Select Products'),
-    'category' => __('Select Category'),
-    'categories' => __('Select Categories'),
-];
-$isLink = in_array($fieldData['type'], ['row', 'rows'], true);
-$buttonLabel = $isLink ? __('Select %1', __($fieldData['label'])) : $buttonLabels[$fieldData['type']] ?? '';
+$isLink = $fieldData['type'] === 'row';
+// the button of a link or of options has the name of the field
+$hasFieldLabel = $isLink || $fieldData['type'] === 'select';
+$buttonLabel = match (true) {
+    $hasFieldLabel => __('Select %1', __($fieldData['label'])),
+    $fieldData['type'] === 'product' => __('Select Products'),
+    !empty($fieldData['multiple']) => __('Select Categories'),
+    default => __('Select Category'),
+};
 $requiredClass = $isRequired ? 'required-entry _required valid' : '';
 /** The name of the field in the rows of the parameter (mage/template code for the row index) */
 $rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- data.index %>][' . $fieldName . ']';
@@ -39,8 +40,10 @@ $rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- dat
         <?php endif; ?>
         data-type="<?= /** @noEscape */ $fieldData['type'] ?>"
         name="<?= /** @noEscape */ $htmlName; ?>[<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
-        <?php if ($isLink): ?>
+        <?php if ($hasFieldLabel): ?>
         data-button-label="<?= $escaper->escapeHtmlAttr($buttonLabel) ?>"
+        <?php endif; ?>
+        <?php if ($isLink): ?>
         data-source="<?= $escaper->escapeHtmlAttr($fieldData['source'] ?? '') ?>"
         data-source-label="<?= $escaper->escapeHtmlAttr($fieldData['source_label'] ?? '') ?>"
         <?php endif; ?>

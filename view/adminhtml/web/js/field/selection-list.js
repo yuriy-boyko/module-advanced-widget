@@ -1,5 +1,5 @@
 /**
- * Row fields that keep the ids of selected entities (products, category, categories, row, rows): a button that opens a
+ * Row fields that keep the ids of selected entities (products, category, categories, row, rows, options): a button that opens a
  * slide-out to select them, the input with their ids in order ("12,45,7"), and the list of them to reorder (drag) or
  * remove.
  *
@@ -11,10 +11,13 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
 
     /**
      * @param {jQuery} $input
+     * @param {Boolean} single the whole value is the id (that of an option can contain a comma)
      * @returns {Array} ids, in order
      */
-    function idsOf($input) {
-        return String($input.val() || '').split(',').map(function (id) {
+    function readIds($input, single) {
+        var value = String($input.val() || '');
+
+        return single ? [value].filter(Boolean) : value.split(',').map(function (id) {
             return id.trim();
         }).filter(Boolean);
     }
@@ -28,8 +31,10 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
      * @param {Boolean} [options.single] one entity instead of several
      * @param {Function} options.createSelection called once per rows table with (control, {selected, apply, input,
      *     form}), gives the function that opens the slide-out
-     * @param {Function} [options.find] gives what is shown of an entity, called with (id, $input, $form), for entities
-     *     that are part of the form; without it they are known from the saved data and the selection
+     * @param {Function} [options.find] gives what is shown of an entity, called with (id, $input, $form, control), for
+     *     entities that are part of the form; without it they are known from the saved data and the selection
+     * @param {Function} [options.remember] called with (control, field, values of the row) for every row, when `find`
+     *     needs the saved data
      * @param {Function} [options.watch] called once per rows table with ($form, refresh, remove): refresh() draws the
      *     lists again, remove(id, source) removes an entity from the fields with this source
      * @returns {Function}
@@ -41,13 +46,21 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
             tables = {};
 
         /**
+         * @param {jQuery} $input
+         * @returns {Array} ids, in order
+         */
+        function idsOf($input) {
+            return readIds($input, options.single);
+        }
+
+        /**
          * @param {String} id
          * @param {jQuery} $input
          * @param {Object} table
          * @returns {{id: String, name: String, detail: String, image: String}}
          */
         function entityOf(id, $input, table) {
-            var entity = options.find ? options.find(id, $input, table.$form) : known[id];
+            var entity = options.find ? options.find(id, $input, table.$form, table.control) : known[id];
 
             return entity || {id: id, name: options.notFoundLabel.replace('%1', id), detail: '', image: ''};
         }
@@ -92,8 +105,15 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
          * @param {Object} table
          */
         function setIds($input, ids, table) {
-            $input.val(ids.join(',')).attr('value', ids.join(','));
+            var value = ids.join(','),
+                isChanged = $input.val() !== value;
+
+            $input.val(value).attr('value', value);
             showList($input, table);
+            if (isChanged) {
+                // for the fields that depend on this one (js/field/field-options.js)
+                $input.trigger('change');
+            }
         }
 
         /**
@@ -109,8 +129,12 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
                 table.open();
             });
             // the "Edit Row" modal was saved: rows.js wrote its value to the input of the row
-            $input.on('changeValue', function () {
+            $input.on('changeValue mageosParentWritten', function () {
                 showList($input, table);
+            });
+            // the options belong to the value the other field had
+            $input.on('mageosParentChange', function () {
+                setIds($input, [], table);
             });
             $list.on('click', '.mageos-selection-remove', function () {
                 var removed = $(this).closest('li').attr('data-id');
@@ -186,7 +210,7 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
             if (table) {
                 return table;
             }
-            table = tables[id] = {$input: $(), $form: $('#' + htmlId + '_container').closest('form')};
+            table = tables[id] = {control: control, $input: $(), $form: $('#' + htmlId + '_container').closest('form')};
             table.open = options.createSelection(control, {
                 selected: function () {
                     return idsOf(table.$input).map(function (entityId) {
@@ -236,9 +260,13 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
             (control[options.type] || []).forEach(function (name) {
                 var $input = $('#' + name + '_' + htmlId + '_' + name + '_' + index);
 
-                (data[name + '_items'] || []).forEach(function (entity) {
-                    known[entity.id] = entity;
-                });
+                if (options.remember) {
+                    options.remember(control, name, data);
+                } else {
+                    (data[name + '_items'] || []).forEach(function (entity) {
+                        known[entity.id] = entity;
+                    });
+                }
                 if ($input.length) {
                     bindInput($input, tableOf(htmlId, id, control));
                 }

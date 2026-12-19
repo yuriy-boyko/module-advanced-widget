@@ -33,7 +33,8 @@ $parameterName = $block->getData('parameterName');
             $editModalActive = true;
         }
         ?>
-        <td class="repeater-column" style="display: <?= /** @noEscape */ $cssDisplay?>;">
+        <td class="repeater-column" data-label="<?= $escaper->escapeHtmlAttr(__($fieldData['label'] ?? '')) ?>"
+            style="display: <?= /** @noEscape */ $cssDisplay?>;">
             <div class="repeater-column-content <?= $hasDescription ? 'with_tooltip' : '' ?>">
             <?php if (isset($fieldData["description"])): ?>
                 <div class="admin__field-<?= /** @noEscape */ "{$htmlId}_{$fieldName}"; ?> admin__field-tooltip">

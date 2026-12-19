@@ -38,7 +38,7 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   transparency when they are saved again. Templates that print the value need no change; code that parses the exact
   string must accept both forms (with and without spaces, `rgb()` for opaque colours).
 - **Constructors:** `Block\Adminhtml\Renderer\Repeatable` (no request, product repository or JSON serializer;
-  `FieldValue`, `CategoryList` and `ArrayPool` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
+  `FieldValue`, `CategoryList` and `FieldOptions` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
   `ViewModel\ProductData` (a `LoggerInterface`) changed; subclasses or
   `di.xml` arguments that pass them must follow. `Repeatable::getWysiwygConfig()` returns an array.
 - **Plugins:** `WysiwygImagePlugin::aroundGetImageHtmlDeclaration()` was removed and `aroundGetOnInsertUrl()` is now
@@ -56,15 +56,21 @@ A major version: widget templates and code built on 1.x may need changes (see "U
 - Frontend helpers in `Block\Widgets\AbstractColumns` for text and HTML parameters: `getText()`, `getTextWithBreaks()`, `getHtml()` (sanitized with HTMLPurifier against a configurable allow-list), and `getRowText()` / `getRowHtml()` for row values. They remove the HTML escaping a value can arrive with (the Page Builder "CMS Widget" element escapes parameters, and Page Builder escapes the stored directive again), so HTML from WYSIWYG fields renders as HTML.
 - "Add Products" below a rows table with a `product` field: tick several products in the product grid (the selection is
   kept while filtering and changing page) and add a row for each. Products already in the rows can't be ticked.
-- Row field type `products`: several products in one row, selected in the product grid with checkboxes, reordered by
-  dragging. Stored as their ids in order (`12,45,7`); `ViewModel\ProductData::getProductsByIds()` loads them.
-- Row field types `category` and `categories`: one or several categories, selected in the category tree (search by name or
-  ID). Stored as `12` and `12,45,7`; `ViewModel\CategoryData` loads them.
-- Row field types `row` and `rows`: links to one or several rows of another repeatable parameter of the widget (items that
-  belong to filter values, for example). `AbstractColumns::getLinkedRows()` gives the linked rows. For this, every row now
-  has an ID that doesn't change, in `_id`; rows saved before get it the next time the widget is edited and saved.
+- `multiple` for `product`, `select`, `category` and `row` row fields: several can be selected instead of one, in a list with
+  checkboxes and a search, reordered by dragging. Stored in order (`12,45,7`); `ViewModel\ProductData::getProductsByIds()` loads
+  several products.
+- Row field type `category`: selected in the category tree (search by name or ID). `ViewModel\CategoryData` loads it.
+- Row field type `row`: a link to a row of another repeatable parameter of the widget (items that belong to filter values, for
+  example). `AbstractColumns::getLinkedRows()` gives the linked rows. For this, every row now has an ID that doesn't change, in
+  `_id`; rows saved before get it the next time the widget is edited and saved.
 - `source_model` for `select` row fields: the options come from a Magento source model (attribute options, CMS pages...).
   Options can be grouped, and a saved option that no longer exists is kept until another one is selected.
+- `searchable` for `select` row fields: the options open in a list with a search.
+- `depends_on` for `select` row fields: the options depend on another field of the row and are loaded when it changes
+  (`Api\DependentOptionSourceInterface`). `Model\Source\ProductAttributes` and `ProductAttributeValues` give the product attributes
+  and the values of the selected one.
+- A save that required fields block shows why: it scrolls to the first wrong field, and a row with wrong fields in the "Edit
+  Row" modal gets a message that names them and opens the modal. A message above the rows says so too.
 - `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.
 - Translations: `i18n/en_US.csv` and `i18n/it_IT.csv` (Italian) for the rows table, the Edit Row modal and the image
   and product fields.
@@ -86,6 +92,7 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   `ViewModel\ProductData::getProductById()` takes the image keys to resize as an optional second argument.
 - **Templates that print a WYSIWYG parameter without `getHtml()` / `getRowHtml()` may need an update.** With Magento's new media gallery, images inserted into a WYSIWYG widget field are now stored as `{{media url="..."}}` (static URLs are no longer forced in every editor). Only the helpers (or Magento's page/block filter) turn the directive into a URL; `html_entity_decode($block->getData('content'))` prints it as text. Values saved before are not affected. See the README, "WYSIWYG".
 ### Fixed
+- Required fields in the "Edit Row" modal were not checked the first time the modal was opened.
 - An image chosen in a row with the enhanced media gallery could keep the gallery's URL instead of its path (and show no
   preview): its `{{media}}` directive is url-encoded base64, which the field didn't decode.
 - `ProductData::getProductById()` (product row fields): an image that can't be built leaves that image empty (logged)

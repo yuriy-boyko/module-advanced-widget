@@ -11,6 +11,20 @@
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/select.phtml</item>
                 </item>
+                <item name="searchableSelectFields" xsi:type="array">
+                    <item name="type" xsi:type="string">select</item>
+                    <item name="variant" xsi:type="string">searchable</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/searchable-select</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
+                </item>
+                <item name="multipleSelectFields" xsi:type="array">
+                    <item name="type" xsi:type="string">select</item>
+                    <item name="variant" xsi:type="string">multiple</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/multiple-select</item>
+                    <item name="template"
+                          xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
+                </item>
                 <item name="imageFields" xsi:type="array">
                     <item name="type" xsi:type="string">image</item>
                     <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/image</item>
@@ -30,9 +44,10 @@
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/product.phtml</item>
                 </item>
-                <item name="productsFields" xsi:type="array">
-                    <item name="type" xsi:type="string">products</item>
-                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/products</item>
+                <item name="multipleProductFields" xsi:type="array">
+                    <item name="type" xsi:type="string">product</item>
+                    <item name="variant" xsi:type="string">multiple</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/multiple-product</item>
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
                 </item>
@@ -42,9 +57,10 @@
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
                 </item>
-                <item name="categoriesFields" xsi:type="array">
-                    <item name="type" xsi:type="string">categories</item>
-                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/categories</item>
+                <item name="multipleCategoryFields" xsi:type="array">
+                    <item name="type" xsi:type="string">category</item>
+                    <item name="variant" xsi:type="string">multiple</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/multiple-category</item>
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
                 </item>
@@ -54,9 +70,10 @@
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
                 </item>
-                <item name="rowsFields" xsi:type="array">
-                    <item name="type" xsi:type="string">rows</item>
-                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/rows</item>
+                <item name="multipleRowFields" xsi:type="array">
+                    <item name="type" xsi:type="string">row</item>
+                    <item name="variant" xsi:type="string">multiple</item>
+                    <item name="component" xsi:type="string">MageOS_AdvancedWidget/js/field/multiple-row</item>
                     <item name="template"
                           xsi:type="string">MageOS_AdvancedWidget::widget/field/rows/field/selection.phtml</item>
                 </item>

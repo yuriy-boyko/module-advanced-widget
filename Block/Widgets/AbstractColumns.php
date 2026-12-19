@@ -86,7 +86,7 @@ class AbstractColumns extends Template implements BlockInterface
     }
 
     /**
-     * The rows a `row` or `rows` field links to
+     * The rows a `row` field links to
      *
      * @param string $source the repeatable parameter with the linked rows (the field's `source`)
      * @param mixed $ids the value of the field: row ids in order, e.g. "r3f9a1c2b5d,r77d0e41a02"

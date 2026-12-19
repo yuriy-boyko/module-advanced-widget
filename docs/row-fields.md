@@ -37,22 +37,50 @@ Rules for a component:
 - Register listeners on `window` once per table.
 - Don't use the class `action-delete` inside a row: `rows.js` deletes the row on a click on it.
 
-## Select options
+## One or several
 
-`Repeatable::addCustomField()` turns the `source_model` of a `select` field into its `options` before the template is
-rendered, with Magento's `ArrayPool`, as Magento does for widget parameters. An array in `options` is a group. A saved value
-that is not in the options is added to the select by `js/field/select.js`, so it isn't lost when the widget is saved.
+`multiple` selects another entry of `customFields` with the same `type`: the one with `variant` `multiple` (`searchable` works
+the same way). Each has its own component; `Repeatable::getVariant()` chooses it. A type without that variant ignores the key.
+
+## Options
+
+| | Dropdown | With `searchable` or `multiple` | With `depends_on` |
+| --- | --- | --- | --- |
+| Options | printed in the row template | once in the config of `js/rows.js` (`fieldOptions`) | loaded for the value of the other field |
+| Component | `js/field/select.js` | `js/field/option-list.js` | the same two |
+
+- `Model\FieldOptions` reads the `options` or the `source_model` of a field. Options are a `value => label` map; an array in it
+  is a group.
+- `js/field/field-options.js` keeps the options in the browser. Those of a field with `depends_on` are requested from
+  `Controller\Adminhtml\Row\Options`, once for each value of the other field. The names of the saved options come with the rows
+  (`<field>_items`), so nothing is requested to show them.
+- The request names the source model as a token: encrypted by `FieldOptions::encodeSource()`, and only accepted for a class
+  with `DependentOptionSourceInterface`. A request can't make the server create any other class.
+- A change of the other field triggers `mageosParentChange` on the fields that depend on it, which clears them; that is a
+  change too, so a chain of fields is cleared. When the modal is saved nothing is cleared: all values of the row are written
+  first, then `mageosParentWritten` draws the fields.
+- A saved value that is not in the options is added to the select, so it isn't lost when the widget is saved.
+- `js/row-selection.js` draws 200 entries at most; the search looks through all of them.
+
+## Required fields
+
+`js/form-errors.js` listens to `invalid-form.validate` of the form the rows tables are in, and of the form of the modal. The
+event comes before the messages are drawn, and Magento's own handler scrolls the page behind a slide-out, so it scrolls in a
+timeout. Fields with `preview` `false` are validated too, but their cell is hidden: the row gets a message instead.
+
+The editor of the modal is moved out of the widget form (`createModal()`) before its form is rendered: the browser ignores a
+`<form>` inside another one, and the modal would not be validated the first time it opens.
 
 ## Products
 
-| | `product` | `products` |
+| | One | `multiple` |
 | --- | --- | --- |
 | Saved value | one id: `12` | ids in order: `12,45,7` |
-| Component | `js/field/product.js` | `js/field/products.js` |
+| Component | `js/field/product.js` | `js/field/multiple-product.js` |
 | Grid | printed with the form, a click chooses | loaded when opened, with checkboxes |
 | Storefront | `ProductData::getProductById()` | `ProductData::getProductsByIds()` |
 
-`js/product-selection.js` is the grid with checkboxes, used by `products` and by "Add Products" (a new row for each ticked
+`js/product-selection.js` is the grid with checkboxes, used by fields with `multiple` and by "Add Products" (a new row for each ticked
 product, filling the first `product` field):
 
 - The grid only knows the products of its current page, so the script keeps the ticked ones itself, in the order they were
@@ -62,19 +90,19 @@ product, filling the first `product` field):
 - The checkbox column has no filter, because the server doesn't know the ticked products
   (`Product\Widget\Chooser::addColumn()`).
 - `existingIds` are shown ticked and disabled ("Add Products": no duplicates). `selected` are ticked and can be unticked
-  (`products`).
+  (fields with `multiple`).
 
 A product that was deleted keeps its id in the saved value and is shown as "Product ID ... not found". The storefront
 helpers skip it.
 
-The component of `products` is built by `js/field/selection-list.js`, which is shared with the category fields.
+The component for several products is built by `js/field/selection-list.js`, which is shared with the category fields.
 
 ## Categories
 
-| | `category` | `categories` |
+| | One | `multiple` |
 | --- | --- | --- |
 | Saved value | one id: `12` | ids in order: `12,45,7` |
-| Component | `js/field/category.js` | `js/field/categories.js` |
+| Component | `js/field/category.js` | `js/field/multiple-category.js` |
 | Tree | a click chooses | checkboxes |
 | Storefront | `CategoryData::getCategoryById()` | `CategoryData::getCategoriesByIds()` |
 
@@ -85,17 +113,18 @@ The component of `products` is built by `js/field/selection-list.js`, which is s
 - Category names are text (`force_text`), never HTML.
 - A selected category that isn't in the tree any more stays selected until it is removed from the list.
 
-`js/field/selection-list.js` (button, list, drag, remove, "Edit Row") is the base of `products`, `category`,
-`categories`, `row` and `rows`. For another type of entity, write a component like `js/field/categories.js` with its own slide-out, use
+`js/field/selection-list.js` (button, list, drag, remove, "Edit Row") is the base of all of them
+except the dropdown and the field with one product. For another type of entity, write a component like
+`js/field/multiple-category.js` with its own slide-out, use
 `field/selection.phtml` as the template (add the button label there), and give the list its data as `<field>_items`
 (`{id, name, detail, image}`) in `Repeatable::getValues()`.
 
 ## Linked rows
 
-| | `row` | `rows` |
+| | One | `multiple` |
 | --- | --- | --- |
 | Saved value | one row id | row ids in order, separated by commas |
-| Component | `js/field/row.js` | `js/field/rows.js` |
+| Component | `js/field/row.js` | `js/field/multiple-row.js` |
 | Storefront | `AbstractColumns::getLinkedRows()` | the same |
 
 - `js/rows.js` gives every row an `_id` (a hidden input) when it is added, also a row that was saved without one or with
@@ -105,11 +134,11 @@ The component of `products` is built by `js/field/selection-list.js`, which is s
   ready first.
 - A table triggers `mageosRowsChange` when a row is added, changed in the modal or deleted. The lists are then drawn again,
   and links to a deleted row are removed.
-- `js/row-selection.js` is the slide-out with the rows.
+- `js/row-selection.js` is the slide-out with the rows (shared with the options).
 
 ## Tests
 
 `Test/Unit/Block/Adminhtml/Renderer/RepeatableTest.php` (values for the form), `Test/Unit/ViewModel` (storefront helpers),
-`Test/Integration/RowsFieldTest.php` (the rendered table, select options and the grid), `Test/Integration/CategoryListTest.php` (the
-tree), `Test/Unit/Block/Widgets/AbstractColumnsTest.php` (linked rows). The scripts have no automated test in this repository: try a change in both forms, Content > Widgets and the CMS Widget element of Page Builder, in the table and in
+`Test/Integration/RowsFieldTest.php` (the rendered table, select options and the grid), `Test/Integration/FieldOptionsTest.php`
+(options and their request), `Test/Integration/CategoryListTest.php` (the tree), `Test/Unit/Block/Widgets/AbstractColumnsTest.php` (linked rows). The scripts have no automated test in this repository: try a change in both forms, Content > Widgets and the CMS Widget element of Page Builder, in the table and in
 "Edit Row".

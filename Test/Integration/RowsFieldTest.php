@@ -6,6 +6,7 @@ namespace MageOS\AdvancedWidget\Test\Integration;
 use MageOS\AdvancedWidget\Block\Adminhtml\Product\Widget\Chooser;
 use MageOS\AdvancedWidget\Block\Adminhtml\Renderer\Repeatable;
 use MageOS\AdvancedWidget\Model\RepeatableValueEncoder;
+use MageOS\AdvancedWidget\Test\Integration\Fixture\DependentOptions;
 use MageOS\AdvancedWidget\Test\Integration\Fixture\GroupedOptions;
 use MageOS\AdvancedWidget\Test\Integration\Fixture\SlideRows;
 use Magento\Catalog\Api\Data\ProductInterface;
@@ -19,6 +20,7 @@ use Magento\TestFramework\Fixture\AppArea;
 use Magento\TestFramework\Fixture\DataFixture;
 use Magento\TestFramework\Fixture\DataFixtureStorageManager;
 use Magento\TestFramework\Helper\Bootstrap;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -89,14 +91,14 @@ class RowsFieldTest extends TestCase
         $renderer = $element->getRenderer();
         $this->assertInstanceOf(Repeatable::class, $renderer);
         $renderer->setRows(['colors' => [
-            'label' => 'Colors', 'type' => 'rows', 'source' => 'filter1', 'source_label' => 'title',
+            'label' => 'Colors', 'type' => 'row', 'multiple' => true, 'source' => 'filter1', 'source_label' => 'title',
         ]]);
         $html = $element->toHtml();
 
         $this->assertStringContainsString('data-rows-parameter="slides"', $html);
         $config = $renderer->getRowsConfig('test');
         $components = array_column($config['components'], 'fields', 'component');
-        $this->assertSame(['colors'], $components['MageOS_AdvancedWidget/js/field/rows']);
+        $this->assertSame(['colors'], $components['MageOS_AdvancedWidget/js/field/multiple-row']);
         $template = $config['rowTemplate'];
         foreach (['data-source="filter1"', 'data-source-label="title"', 'Select Colors', '[_id]'] as $expected) {
             $this->assertStringContainsString($expected, $template);
@@ -127,6 +129,107 @@ class RowsFieldTest extends TestCase
             );
             $this->assertMatchesRegularExpression('/<option value="0".{1,90}> No <\/option>/', $html);
         }
+    }
+
+    /**
+     * Test where the options of searchable, multiple and dependent fields come from, and the saved ones
+     */
+    public function testOptionsOfSearchableMultiselectAndDependentFields(): void
+    {
+        $element = $this->element('');
+        $renderer = $element->getRenderer();
+        $this->assertInstanceOf(Repeatable::class, $renderer);
+        $dependent = ['depends_on' => 'parent', 'source_model' => DependentOptions::class];
+        $renderer->setRows([
+            'search' => ['label' => 'Search', 'type' => 'select', 'searchable' => true,
+                'source_model' => GroupedOptions::class],
+            'parent' => ['label' => 'Parent', 'type' => 'select', 'options' => ['a' => 'A']],
+            'many' => ['label' => 'Many', 'type' => 'select', 'multiple' => true] + $dependent,
+            'one' => ['label' => 'One', 'type' => 'select'] + $dependent,
+        ]);
+        $element->setValue([['search' => '7', 'parent' => 'a', 'many' => 'a2,gone,a1', 'one' => 'a1']]);
+        $element->toHtml();
+        $config = $renderer->getRowsConfig('test');
+
+        $this->assertSame(['search', 'many', 'one'], array_keys($config['fieldOptions']));
+        $this->assertSame(['7', '8'], array_column($config['fieldOptions']['search']['options'], 'id'));
+        $this->assertSame('parent', $config['fieldOptions']['many']['dependsOn']);
+        $this->assertSame('Parent', $config['fieldOptions']['many']['dependsOnLabel']);
+        $this->assertSame(['One of a', 'Two of a'], array_column($config['rows'][0]['many_items'], 'name'));
+        $this->assertSame(['One of a'], array_column($config['rows'][0]['one_items'], 'name'));
+        $this->assertStringContainsString('Select Search', $config['rowTemplate']);
+        $this->assertStringNotContainsString('One of', $config['rowTemplate'], 'loaded by the script');
+        $components = array_column($config['components'], 'fields', 'name');
+        $this->assertSame(['parent', 'one'], $components['selectFields']);
+        $this->assertSame(['search'], $components['searchableSelectFields']);
+        $this->assertSame(['many'], $components['multipleSelectFields']);
+    }
+
+    /**
+     * Test `multiple` selects the component and the button of a field; types without it ignore it
+     */
+    public function testMultiple(): void
+    {
+        $element = $this->element('');
+        $renderer = $element->getRenderer();
+        $this->assertInstanceOf(Repeatable::class, $renderer);
+        $renderer->setRows([
+            'one' => ['label' => 'One', 'type' => 'category', 'multiple' => false],
+            'many' => ['label' => 'Many', 'type' => 'category', 'multiple' => true],
+            'related' => ['label' => 'Related', 'type' => 'product', 'multiple' => true],
+            'main' => ['label' => 'Main', 'type' => 'product'],
+            'picture' => ['label' => 'Picture', 'type' => 'image', 'multiple' => true],
+        ]);
+        $element->toHtml();
+        $config = $renderer->getRowsConfig('test');
+        $components = array_column($config['components'], 'fields', 'name');
+
+        $this->assertSame(['one'], $components['categoryFields']);
+        $this->assertSame(['many'], $components['multipleCategoryFields']);
+        $this->assertSame(['main'], $components['productFields']);
+        $this->assertSame(['related'], $components['multipleProductFields']);
+        $this->assertSame(['picture'], $components['imageFields']);
+        $this->assertSame('main', $config['addProductsField'], 'Add Products fills a field with one product');
+        $this->assertArrayNotHasKey('related_sku', $config['emptyRow']);
+        foreach (['Select Category', 'Select Categories', 'Select Products'] as $button) {
+            $this->assertSame(1, substr_count($config['rowTemplate'], '<span>' . $button . '</span>'), $button);
+        }
+    }
+
+    /**
+     * Test a field can't depend on a field that doesn't exist, or that has several values
+     *
+     * @param array<string,mixed> $parent
+     * @param string $message
+     */
+    #[DataProvider('invalidParents')]
+    public function testAFieldWithAnInvalidParent(array $parent, string $message): void
+    {
+        $element = $this->element('');
+        $renderer = $element->getRenderer();
+        $this->assertInstanceOf(Repeatable::class, $renderer);
+        $renderer->setRows([
+            'one' => ['label' => 'One', 'type' => 'select', 'depends_on' => 'parent',
+                'source_model' => DependentOptions::class],
+        ] + $parent);
+
+        $this->expectExceptionMessage('The row field "one" depends on "parent", which ' . $message);
+        $element->toHtml();
+    }
+
+    /**
+     * Invalid parents
+     *
+     * @return array<string, array{array<string,mixed>, string}>
+     */
+    public static function invalidParents(): array
+    {
+        $parent = ['label' => 'Parent', 'type' => 'select', 'options' => ['a' => 'A'], 'multiple' => true];
+
+        return [
+            'missing' => [[], "doesn't exist"],
+            'several values' => [['parent' => $parent], "can't have several values"],
+        ];
     }
 
     /**

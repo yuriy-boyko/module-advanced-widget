@@ -1,5 +1,5 @@
 /**
- * Categories fields of a rows table: several categories in one row, selected in the category tree with checkboxes
+ * Category fields with `multiple` of a rows table: several categories in one row, selected in the category tree with checkboxes
  */
 define([
     'mage/translate',
@@ -9,7 +9,7 @@ define([
     'use strict';
 
     return selectionList({
-        type: 'categoriesFields',
+        type: 'multipleCategoryFields',
         buttonLabel: $t('Select Categories'),
         removeLabel: $t('Delete category'),
         notFoundLabel: $t('Category ID %1 not found'),

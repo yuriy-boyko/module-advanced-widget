@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MageOS\AdvancedWidget\Block\Adminhtml\Renderer;
 
 use MageOS\AdvancedWidget\Model\CategoryList;
+use MageOS\AdvancedWidget\Model\FieldOptions;
 use MageOS\AdvancedWidget\Model\FieldValue;
 use MageOS\AdvancedWidget\Model\WidgetFieldRequest;
 use Magento\Backend\Block\Template;
@@ -16,7 +17,6 @@ use Magento\Framework\Data\Form\Element\AbstractElement;
 use Magento\Framework\Data\Form\Element\Renderer\RendererInterface as FormElementRenderer;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
-use Magento\Framework\Option\ArrayPool;
 use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Asset\Repository as AssetRepository;
 use Magento\Framework\View\Element\BlockInterface;
@@ -65,7 +65,7 @@ class Repeatable extends Template implements FormElementRenderer
      * @param AssetRepository $assetRepository
      * @param FieldValue $fieldValue
      * @param CategoryList $categoryList
-     * @param ArrayPool $sourceModelPool
+     * @param FieldOptions $fieldOptions
      * @param array<string,array<string,mixed>> $customFields the custom field types (etc/adminhtml/di.xml)
      * @param array<string,mixed> $data
      */
@@ -76,7 +76,7 @@ class Repeatable extends Template implements FormElementRenderer
         protected AssetRepository $assetRepository,
         protected FieldValue $fieldValue,
         protected CategoryList $categoryList,
-        protected ArrayPool $sourceModelPool,
+        protected FieldOptions $fieldOptions,
         protected array $customFields = [],
         array $data = []
     ) {
@@ -145,7 +145,7 @@ class Repeatable extends Template implements FormElementRenderer
     private function getFirstProductField(): ?string
     {
         foreach ($this->getRows() ?: [] as $fieldName => $rowData) {
-            if (($rowData['type'] ?? null) === 'product') {
+            if (($rowData['type'] ?? null) === 'product' && empty($rowData['multiple'])) {
                 return (string)$fieldName;
             }
         }
@@ -212,8 +212,8 @@ class Repeatable extends Template implements FormElementRenderer
     /**
      * The stored rows, for the form
      *
-     * Values are decoded. Product fields get the name, SKU and image of their product; products, category and
-     * categories fields the list of what they contain (`<field>_items`).
+     * Values are decoded. Fields with one product get its name, SKU and image; fields with several products and
+     * category fields the list of what they contain (`<field>_items`), fields with `depends_on` their saved options.
      *
      * @return array<int|string, array<string, mixed>>
      */
@@ -229,7 +229,7 @@ class Repeatable extends Template implements FormElementRenderer
         foreach ($rows as $index => $row) {
             foreach ($row as $key => $value) {
                 $type = $this->getFieldType((string)$key);
-                if ($type === 'products') {
+                if ($type === 'product' && $this->isMultiple((string)$key)) {
                     $rows[$index][$key . '_items'] = array_map(function (int $id) use ($products): array {
                         $product = $this->describeProduct($products[$id] ?? null, $id);
 
@@ -237,7 +237,7 @@ class Repeatable extends Template implements FormElementRenderer
                     }, $this->getIds($value));
                     continue;
                 }
-                if ($type === 'category' || $type === 'categories') {
+                if ($type === 'category') {
                     $rows[$index][$key . '_items'] = array_map(fn (int $id): array => $this->listItem(
                         $id,
                         $categories[$id]['name'] ?? (string)__('Category ID %1 not found', (string)$id),
@@ -255,7 +255,7 @@ class Repeatable extends Template implements FormElementRenderer
             }
         }
 
-        return $this->decodeRowValues($rows);
+        return $this->addDependentItems($this->decodeRowValues($rows));
     }
 
     /**
@@ -279,7 +279,7 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * An entry of the list of a products, category or categories field (js/field/selection-list.js)
+     * An entry of the list of a product or category field (js/field/selection-list.js)
      *
      * @param int $id
      * @param string $name
@@ -293,7 +293,7 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * The name and path of the categories of all category and categories fields of the rows
+     * The name and path of the categories of all category fields of the rows
      *
      * @param array<int|string,array<string,mixed>> $rows
      * @return array<int, array{name: string, path: string}> by id
@@ -303,7 +303,7 @@ class Repeatable extends Template implements FormElementRenderer
         $ids = [];
         foreach ($rows as $row) {
             foreach ($row as $key => $value) {
-                if (in_array($this->getFieldType((string)$key), ['category', 'categories'], true)) {
+                if ($this->getFieldType((string)$key) === 'category') {
                     $ids[] = $this->getIds($value);
                 }
             }
@@ -314,7 +314,7 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * The ids of a products, category or categories field ("12,45,7")
+     * The ids of a product or category field ("12,45,7")
      *
      * @param mixed $value
      * @return list<int>
@@ -327,7 +327,7 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * The products of all product and products fields of the rows, in one query
+     * The products of all product fields of the rows, in one query
      *
      * @param array<int|string,array<string,mixed>> $rows
      * @return array<int, Product> by id
@@ -338,7 +338,8 @@ class Repeatable extends Template implements FormElementRenderer
         foreach ($rows as $row) {
             foreach ($row as $key => $value) {
                 $rowIds = match (true) {
-                    $this->getFieldType((string)$key) === 'products' => $this->getIds($value),
+                    $this->getFieldType((string)$key) === 'product' && $this->isMultiple((string)$key) =>
+                        $this->getIds($value),
                     $this->isProductField((string)$key) && is_scalar($value) && (int)$value > 0 => [(int)$value],
                     default => [],
                 };
@@ -366,7 +367,7 @@ class Repeatable extends Template implements FormElementRenderer
     /**
      * Is product field
      *
-     * Whether a row key holds a product id: the fields the row class declares with type "product". Without row
+     * Whether a row key holds one product id: the fields the row class declares with type "product". Without row
      * definitions (a renderer used on its own), the keys named "product..." are product fields, except their display
      * keys "<field>_sku", "<field>_name" and "<field>_image".
      *
@@ -377,7 +378,7 @@ class Repeatable extends Template implements FormElementRenderer
     {
         $fields = $this->getRows();
         if (is_array($fields) && $fields) {
-            return is_array($fields[$key] ?? null) && ($fields[$key]['type'] ?? null) === 'product';
+            return $this->getFieldType($key) === 'product' && !$this->isMultiple($key);
         }
 
         return str_starts_with($key, 'product')
@@ -396,6 +397,19 @@ class Repeatable extends Template implements FormElementRenderer
         $type = is_array($fields) ? ($fields[$key]['type'] ?? null) : null;
 
         return is_string($type) ? $type : null;
+    }
+
+    /**
+     * Whether several things can be selected in a field (`multiple`)
+     *
+     * @param string $key
+     * @return bool
+     */
+    private function isMultiple(string $key): bool
+    {
+        $fields = $this->getRows();
+
+        return is_array($fields) && !empty($fields[$key]['multiple']);
     }
 
     /**
@@ -470,10 +484,14 @@ class Repeatable extends Template implements FormElementRenderer
         $data,
         bool $isModal = false
     ): string {
+        $field = ['type' => $type] + $data;
         foreach ($this->customFields as $fieldData) {
-            if ($fieldData['type'] === $type) {
-                if (!empty($data['source_model'])) {
-                    $data['options'] = $this->getSourceOptions((string)$data['source_model']);
+            if ($this->isRenderedBy($field, $fieldData)) {
+                if ($type === 'select') {
+                    // the options of a field with `depends_on` are loaded by js/field/select.js
+                    $data['options'] = $this->getVariant($field) !== '' || $this->fieldOptions->isDependent($data)
+                        ? []
+                        : $this->fieldOptions->getOptions($data);
                 }
                 return $this->getLayout()
                     ->createBlock(Template::class, '', ['data' => ['template' => $fieldData['template']]])
@@ -492,23 +510,117 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * The options of a source model, as the `options` key of a select field has them
+     * The variant of its type a field uses: "multiple", "searchable", or "" when the type has no such variant
      *
-     * @param string $sourceModel class that implements Magento\Framework\Data\OptionSourceInterface
-     * @return array<int|string, mixed> label by value; a group of options is an array, by the label of the group
+     * @param array<string,mixed> $field the field's definition
+     * @return string
      */
-    private function getSourceOptions(string $sourceModel): array
+    private function getVariant(array $field): string
     {
-        $options = [];
-        foreach ($this->sourceModelPool->get($sourceModel)->toOptionArray() as $option) {
-            if (is_array($option['value'])) {
-                $options[(string)$option['label']] = array_column($option['value'], 'label', 'value');
-            } else {
-                $options[(string)$option['value']] = $option['label'];
+        $variant = match (true) {
+            !empty($field['multiple']) => 'multiple',
+            !empty($field['searchable']) => 'searchable',
+            default => '',
+        };
+        foreach ($this->customFields as $customField) {
+            if ($customField['type'] === ($field['type'] ?? null) && ($customField['variant'] ?? '') === $variant) {
+                return $variant;
             }
         }
 
-        return $options;
+        return '';
+    }
+
+    /**
+     * Whether a custom field (etc/adminhtml/di.xml) is the one of a row field
+     *
+     * @param array<string,mixed> $field the field's definition
+     * @param array<string,mixed> $customField
+     * @return bool
+     */
+    private function isRenderedBy(array $field, array $customField): bool
+    {
+        return $customField['type'] === ($field['type'] ?? null)
+            && ($customField['variant'] ?? '') === $this->getVariant($field);
+    }
+
+    /**
+     * Where js/field/field-options.js gets the options of the fields that are no plain select
+     *
+     * The options themselves, or for a field with `depends_on` its source model and the field it depends on.
+     *
+     * @param array<int|string,array<string,mixed>> $rows the row fields
+     * @return array<string, array<string, mixed>> by field
+     * @throws LocalizedException
+     */
+    private function getFieldOptions(array $rows): array
+    {
+        $fieldOptions = [];
+        foreach ($rows as $fieldName => $field) {
+            if (($field['type'] ?? null) !== 'select') {
+                continue;
+            }
+            if ($this->fieldOptions->isDependent($field)) {
+                $parent = (string)$field['depends_on'];
+                if (!isset($rows[$parent])) {
+                    throw new LocalizedException(
+                        __('The row field "%1" depends on "%2", which doesn\'t exist.', (string)$fieldName, $parent)
+                    );
+                }
+                if (!empty($rows[$parent]['multiple'])) {
+                    throw new LocalizedException(__(
+                        'The row field "%1" depends on "%2", which can\'t have several values.',
+                        (string)$fieldName,
+                        $parent
+                    ));
+                }
+                $fieldOptions[(string)$fieldName] = [
+                    'source' => $this->fieldOptions->encodeSource((string)$field['source_model']),
+                    'dependsOn' => $parent,
+                    // phpcs:ignore Magento2.Translation.ConstantUsage -- the label is declared by the row class
+                    'dependsOnLabel' => (string)__($rows[$parent]['label'] ?? $parent),
+                ];
+            } elseif ($this->getVariant($field) !== '') {
+                $fieldOptions[(string)$fieldName] = [
+                    'options' => $this->fieldOptions->toList($this->fieldOptions->getOptions($field)),
+                ];
+            }
+        }
+
+        return $fieldOptions;
+    }
+
+    /**
+     * Adds the name of the saved options of fields with `depends_on` (`<field>_items`): the form has no options of them
+     *
+     * @param array<int|string,array<string,mixed>> $rows decoded
+     * @return array<int|string, array<string, mixed>>
+     */
+    private function addDependentItems(array $rows): array
+    {
+        $fields = $this->getRows();
+        foreach (is_array($fields) ? $fields : [] as $fieldName => $field) {
+            if ($this->getFieldType((string)$fieldName) !== 'select' || !$this->fieldOptions->isDependent($field)) {
+                continue;
+            }
+            foreach ($rows as $index => $row) {
+                $value = $row[$fieldName] ?? '';
+                $parent = $row[$field['depends_on']] ?? '';
+                if (!is_scalar($value) || !is_scalar($parent) || (string)$value === '') {
+                    continue;
+                }
+                $ids = empty($field['multiple']) ? [(string)$value] : explode(',', (string)$value);
+                $options = $this->fieldOptions->toList(
+                    $this->fieldOptions->getDependentOptions((string)$field['source_model'], (string)$parent)
+                );
+                $rows[$index][$fieldName . '_items'] = array_values(array_filter(
+                    $options,
+                    static fn (array $option): bool => in_array($option['id'], $ids, true)
+                ));
+            }
+        }
+
+        return $rows;
     }
 
     /**
@@ -623,7 +735,7 @@ class Repeatable extends Template implements FormElementRenderer
         foreach ($this->customFields as $name => $customField) {
             $fields = [];
             foreach ($rows as $fieldName => $rowData) {
-                if (($rowData['type'] ?? null) !== $customField['type']) {
+                if (!$this->isRenderedBy($rowData, $customField)) {
                     continue;
                 }
                 $fields[] = (string)$fieldName;
@@ -648,6 +760,8 @@ class Repeatable extends Template implements FormElementRenderer
                 'advanced_widget/product_widget/chooser',
                 ['uniq_id' => 'mageos_product_selection_' . $uniqId, 'use_massaction' => 1]
             ),
+            'fieldOptions' => $this->getFieldOptions($rows),
+            'optionsUrl' => $this->getUrl('advanced_widget/row/options'),
             'categoryTreeUrl' => $this->getUrl('advanced_widget/category_widget/tree'),
             'rows' => array_values($this->getValues()),
             'uploadImageUrl' => $this->getUploadButtonOnClickActionUrl(),
