@@ -53,6 +53,8 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   `Block\WidgetField\Image` takes a `SecureHtmlRenderer` as a new constructor argument.
 - The CSS class `repeater-column__content` of the rows table is now `repeater-column-content`.
 ### Added
+- **Row field types as widget parameters:** `Block\WidgetField\Field` shows a link, a colour, a switch, several images, products or
+  categories, a searchable list... as a single parameter in `widget.xml`. See the README, "Row field types as a parameter".
 - Frontend helpers in `Block\Widgets\AbstractColumns` for text and HTML parameters: `getText()`, `getTextWithBreaks()`, `getHtml()` (sanitized with HTMLPurifier against a configurable allow-list), and `getRowText()` / `getRowHtml()` for row values. They remove the HTML escaping a value can arrive with (the Page Builder "CMS Widget" element escapes parameters, and Page Builder escapes the stored directive again), so HTML from WYSIWYG fields renders as HTML.
 - "Add Products" below a rows table with a `product` field: tick several products in the product grid (the selection is
   kept while filtering and changing page) and add a row for each. Products already in the rows can't be ticked.

@@ -64,3 +64,4 @@
 "Add Image","Aggiungi immagine"
 "Yes","Sì"
 "No","No"
+"The widget parameter ""%1"" can't have the field type ""%2"".","Il parametro ""%1"" del widget non può avere il tipo di campo ""%2""."

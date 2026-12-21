@@ -51,7 +51,8 @@ writing Page Builder UI components.
 - **Row editor**: fields marked `preview` are edited in the rows table, the others in an "Edit Row" form per row.
 - **Validation and help**: required row fields and validation rules (Magento's or your own) are checked before the widget is
   saved, and the first wrong field is shown; each field can have a description, shown as a tooltip or a note.
-- **Widget parameter fields**: image picker, textarea, WYSIWYG editor and title separators to group the form.
+- **Widget parameter fields**: image picker, textarea, WYSIWYG editor, title separators to group the form, and the row field
+  types (link, colour, several products...) as parameters of their own.
 - **Works everywhere widgets do**: CMS pages and blocks, the "Insert Widget" button of any editor, widget instances
   (Content > Widgets) and the Page Builder CMS Widget element.
 - **Safe output helpers**: text without double escaping, line breaks, HTML sanitized with HTMLPurifier, media URLs
@@ -132,6 +133,47 @@ base.
     <block class="MageOS\AdvancedWidget\Block\WidgetField\Wysiwyg"/>
 </parameter>
 ```
+
+#### Row field types as a parameter — `Block\WidgetField\Field`
+
+Shows a [row field type](#row-field-types) as a single parameter, outside of the rows: `link`, `colorpicker`, `toggle`, `product`,
+`category`, `image` with `multiple`, a searchable `select`... Types registered by other modules work too.
+
+```xml
+<parameter name="link" xsi:type="block" sort_order="35" required="true" visible="true">
+    <label translate="true">Link</label>
+    <block class="MageOS\AdvancedWidget\Block\WidgetField\Field">
+        <data>
+            <item name="field" xsi:type="array">
+                <item name="type" xsi:type="string">link</item>
+            </item>
+        </data>
+    </block>
+</parameter>
+<parameter name="brands" xsi:type="block" sort_order="36" required="false" visible="true">
+    <label translate="true">Brands</label>
+    <block class="MageOS\AdvancedWidget\Block\WidgetField\Field">
+        <data>
+            <item name="field" xsi:type="array">
+                <item name="type" xsi:type="string">select</item>
+                <item name="multiple" xsi:type="boolean">true</item>
+                <item name="source_model" xsi:type="string">Vendor\Module\Model\Source\Brands</item>
+            </item>
+        </data>
+    </block>
+</parameter>
+```
+
+- `field` takes the keys of a row field: `type`, `multiple`, `searchable`, `options`, `source_model`, `default`, `validate`,
+  `validate_message`, `source` and `source_label`. The label, the description and `required` are those of the parameter.
+- `default` is the value in a new widget. Magento doesn't allow `<value>` in a parameter with a `<block>`.
+- To show the parameter only for some values of another one, use Magento's `<depends>` (not `visible_if`): while it is hidden it isn't
+  required and isn't saved. `depends_on` is for rows only.
+- `text`, `textarea` and `wysiwyg` are not available here: use Magento's own `text` parameter, and the `TextArea` and `Wysiwyg` blocks above.
+
+The value is stored as in a row (see the table of [row field types](#row-field-types)) and arrives as block data; read it with the same
+helpers, e.g. `$linkData->getUrl($block->getData('link'))`, `$block->getImageUrls($block->getData('images'))` or
+`$productData->getProductsByIds((string)$block->getData('products'))`.
 
 #### Title separator — `Block\Adminhtml\Renderer\Title`
 

@@ -39,6 +39,17 @@ Rules for a component:
 - Trigger `change` on the input when its value changes: `visible_if` listens to it.
 - Don't use the class `action-delete` inside a row: `rows.js` deletes the row on a click on it.
 
+## A row field as a widget parameter
+
+`Block\WidgetField\Field` shows a custom field type outside of the rows. `Block\Adminhtml\Renderer\ParameterField` (a `Repeatable`)
+renders a table with one row and one field named like the parameter, without buttons, so the components, templates and
+display keys are those of the rows. Two things differ:
+
+- The input is named `parameters[<parameter>]`, not `parameters[<parameter>][<index>][<field>]`: the saved value is plain text and is
+  not encoded as rows. A component must therefore find its input by id or `data-` attributes, not by the index in its name.
+- `js/parameter-field.js` disables the inputs while Magento's `<depends>` hides the parameter. Magento's own script skips
+  hidden inputs and runs before the field is drawn, so a hidden required field would block saving.
+
 ## One or several
 
 `multiple` selects another entry of `customFields` with the same `type`: the one with `variant` `multiple` (`searchable` works
