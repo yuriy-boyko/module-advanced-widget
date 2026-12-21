@@ -58,6 +58,17 @@ define([
     }
 
     /**
+     * PHP writes a map without entries as `[]`. An array has the methods Prototype adds to all arrays ("first", "last",
+     * "size"...), which would be taken for row fields with these names.
+     *
+     * @param {Object|Array} map
+     * @returns {Object}
+     */
+    function toMap(map) {
+        return Array.isArray(map) ? {} : map;
+    }
+
+    /**
      * @param {Object} config see Repeatable::getRowsConfig()
      */
     return function (config) {
@@ -68,8 +79,12 @@ define([
             rowTemplate = mageTemplate(config.rowTemplate),
             editTemplate = mageTemplate(config.editTemplate),
             components = [],
-            showFields = visibleIf($.isArray(config.visibleIf) ? {} : config.visibleIf),
-            setRules = rowValidation(config.validation),
+            showFields = visibleIf(toMap(config.visibleIf)),
+            setRules = rowValidation({
+                rules: toMap(config.validation.rules),
+                messages: toMap(config.validation.messages)
+            }),
+            newRow = toMap(config.newRow),
             // the row open in the "Edit Row" modal: {data, index}
             editing = null,
             control;
@@ -120,7 +135,7 @@ define([
                 values[field + '_sku'] = product.sku;
                 values[field + '_name'] = product.name;
                 values[field + '_image'] = product.image;
-                control.addItem($.extend({}, config.newRow, values));
+                control.addItem($.extend({}, newRow, values));
             });
         }
 
@@ -188,7 +203,7 @@ define([
             cmsPages: config.cmsPages,
             optionsUrl: config.optionsUrl,
             // where the options of select fields come from (js/field/field-options.js)
-            fieldOptions: $.isArray(config.fieldOptions) ? {} : config.fieldOptions,
+            fieldOptions: toMap(config.fieldOptions),
             wysiwygConfig: config.wysiwygConfig,
             // index of the next row: never reused, a deleted row's fields are gone but other rows keep their index
             nextIndex: 0,
@@ -316,7 +331,7 @@ define([
                 control.addItem(row);
             });
             $field.find('.col-actions-add button').not('.mageos-rows-add-products').on('click', function () {
-                return control.addItem(config.newRow);
+                return control.addItem(newRow);
             });
             if (config.addProductsField) {
                 $field.find('.mageos-rows-add-products').on('click', productSelection({
