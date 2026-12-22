@@ -165,10 +165,19 @@ Shows a [row field type](#row-field-types) as a single parameter, outside of the
 ```
 
 - `field` takes the keys of a row field: `type`, `multiple`, `searchable`, `options`, `source_model`, `default`, `validate`,
-  `validate_message`, `source` and `source_label`. The label, the description and `required` are those of the parameter.
+  `validate_message`, `depends_on`, `source` and `source_label`. The label, the description and `required` are those of the parameter.
 - `default` is the value in a new widget. Magento doesn't allow `<value>` in a parameter with a `<block>`.
 - To show the parameter only for some values of another one, use Magento's `<depends>` (not `visible_if`): while it is hidden it isn't
-  required and isn't saved. `depends_on` is for rows only.
+  required and isn't saved.
+- `depends_on` is the name of another parameter of the widget: one with this block, or a `select` of Magento. The options depend on
+  its value, as in rows (see [Options](#options)). For example the values of the product attribute selected in the parameter `attribute`:
+
+  ```xml
+  <item name="type" xsi:type="string">select</item>
+  <item name="multiple" xsi:type="boolean">true</item>
+  <item name="depends_on" xsi:type="string">attribute</item>
+  <item name="source_model" xsi:type="string">MageOS\AdvancedWidget\Model\Source\ProductAttributeValues</item>
+  ```
 - `text`, `textarea` and `wysiwyg` are not available here: use Magento's own `text` parameter, and the `TextArea` and `Wysiwyg` blocks above.
 
 The value is stored as in a row (see the table of [row field types](#row-field-types)) and arrives as block data; read it with the same

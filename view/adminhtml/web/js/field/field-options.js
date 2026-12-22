@@ -1,7 +1,8 @@
 /**
  * The options of select row fields that are no plain dropdown (Repeatable::getFieldOptions()): of a field with
  * `searchable` or `multiple` they are in the config of the rows table, of a field with `depends_on` they are loaded
- * for the value of the other field (the parent) and kept as long as the form is open.
+ * for the value of the other field (the parent) and kept as long as the form is open. The parent is a field of the same
+ * row; of a field that is a widget parameter of its own (js/parameter-field.js) it is another parameter of the widget.
  *
  * An option is {id, name, detail}, detail is the label of its group.
  *
@@ -9,7 +10,7 @@
  * - `mageosParentChange`: another value was selected in the parent
  * - `mageosParentWritten` (value): the modal was saved, all values of the row are written
  */
-define(['jquery'], function ($) {
+define(['jquery', 'MageOS_AdvancedWidget/js/widget-fieldset'], function ($, widgetFieldset) {
     'use strict';
 
     /**
@@ -62,6 +63,46 @@ define(['jquery'], function ($) {
         });
     }
 
+    /**
+     * @param {String} parameter
+     * @returns {String} the name of its input in the widget form
+     */
+    function inputName(parameter) {
+        return 'parameters[' + parameter + ']';
+    }
+
+    /**
+     * @param {jQuery} $input
+     * @param {Object} definition of the field, with `dependsOn`
+     * @returns {jQuery} the input of the field it depends on
+     */
+    function parentOf($input, definition) {
+        if (!definition.isParameter) {
+            return inputOf(scopeOf($input), definition.dependsOn);
+        }
+
+        return widgetFieldset($input).find('[name]').filter(function () {
+            return $(this).attr('name') === inputName(definition.dependsOn);
+        }).first();
+    }
+
+    /**
+     * Tells the field of a parameter about changes of the parameter it depends on
+     *
+     * @param {String} htmlId
+     * @param {String} field
+     * @param {String} dependsOn
+     */
+    function watchParameter(htmlId, field, dependsOn) {
+        var $container = $('#' + htmlId + '_container');
+
+        widgetFieldset($container).on('change', '[name]', function () {
+            if ($(this).attr('name') === inputName(dependsOn)) {
+                inputOf($container, field).trigger('mageosParentChange');
+            }
+        });
+    }
+
     return {
         /**
          * @param {Object} control
@@ -89,9 +130,16 @@ define(['jquery'], function ($) {
          * @returns {String} the value of the field the options depend on, '' without one
          */
         parentValue: function (control, $input) {
-            var dependsOn = definitionOf(control, $input.attr('data-field')).dependsOn;
+            var definition = definitionOf(control, $input.attr('data-field')),
+                $parent;
 
-            return dependsOn ? String(inputOf(scopeOf($input), dependsOn).val() || '') : '';
+            if (!definition.dependsOn) {
+                return '';
+            }
+            $parent = parentOf($input, definition);
+
+            // every parameter is drawn by its own script: this one can be there before the other
+            return String(($parent.length ? $parent.val() : definition.savedParent) || '');
         },
 
         /**
@@ -104,6 +152,9 @@ define(['jquery'], function ($) {
         rememberSaved: function (control, field, data) {
             var definition = definitionOf(control, field);
 
+            if (definition.isParameter) {
+                definition.savedParent = data[definition.dependsOn];
+            }
             remember(definition, String(data[definition.dependsOn] || ''), data[field + ':items'] || []);
         },
 
@@ -170,6 +221,11 @@ define(['jquery'], function ($) {
             });
 
             if (!dependents.length) {
+                return;
+            }
+            if (control.fieldOptions[dependents[0]].isParameter) {
+                watchParameter(htmlId, dependents[0], control.fieldOptions[dependents[0]].dependsOn);
+
                 return;
             }
             $('#' + htmlId + '_container').add('#' + editorId).on('change', '[data-field]', function () {

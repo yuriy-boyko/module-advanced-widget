@@ -86,6 +86,7 @@ A major version: widget templates and code built on 1.x may need changes (see "U
 - `depends_on` for `select` row fields: the options depend on another field of the row and are loaded when it changes
   (`Api\DependentOptionSourceInterface`). `Model\Source\ProductAttributes` and `ProductAttributeValues` give the product attributes
   and the values of the selected one.
+- `depends_on` for a `select` that is a widget parameter of its own: its options depend on another parameter of the widget.
 - A save that required fields block shows why: it scrolls to the first wrong field, and a row with wrong fields in the "Edit
   Row" modal gets a message that names them and opens the modal. A message above the rows says so too.
 - `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.

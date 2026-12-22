@@ -62,6 +62,10 @@ display keys are those of the rows. Two things differ:
 - `js/parameter-field.js` disables the inputs while Magento's `<depends>` hides the parameter. Magento's own script skips
   hidden inputs and runs before the field is drawn, so a hidden required field would block saving.
 
+With `depends_on` the other field is another parameter. `Block\WidgetField\Field` reads its label, default and saved value from the
+widget's configuration and form, and `js/field/field-options.js` finds its input by name (`isParameter`) in the fieldset of the widget
+(`js/widget-fieldset.js`), not in the form: the "Insert Widget" dialog keeps the options of the types chosen before, hidden.
+
 ## One or several
 
 `multiple` selects another entry of `customFields` with the same `type`: the one with `variant` `multiple` (`searchable` works

@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace MageOS\AdvancedWidget\Test\Integration;
 
 use MageOS\AdvancedWidget\Block\WidgetField\Field;
+use MageOS\AdvancedWidget\Model\Source\ProductAttributeValues;
+use Magento\Catalog\Block\Product\Widget\NewWidget;
 use Magento\Framework\App\Area;
 use Magento\Framework\Data\Form;
 use Magento\Framework\Data\Form\Element\AbstractElement;
@@ -102,6 +104,52 @@ class ParameterFieldTest extends TestCase
                 );
             }
         }
+    }
+
+    /**
+     * Test the options depend on another parameter of the widget: its label, and the names of the saved options
+     */
+    public function testOptionsThatDependOnAnotherParameter(): void
+    {
+        $options = Bootstrap::getObjectManager()->create(Options::class);
+        $options->setData('widget_type', NewWidget::class);
+        $field = [
+            'type' => 'select',
+            'multiple' => 'true',
+            'depends_on' => 'display_type',
+            'source_model' => ProductAttributeValues::class,
+        ];
+
+        $new = $this->configOf($this->element($field, '', false, $options));
+        $this->assertSame('display_type', $new['fieldOptions']['target']['dependsOn']);
+        $this->assertSame('Display Type', $new['fieldOptions']['target']['dependsOnLabel']);
+        $this->assertTrue($new['fieldOptions']['target']['isParameter']);
+        $this->assertSame('all_products', $new['rows'][0]['display_type'], 'the default of the other parameter');
+
+        $values = Bootstrap::getObjectManager()->get(ProductAttributeValues::class)->getOptions('tax_class_id');
+        $saved = array_values(array_filter($values, static fn (array $value): bool => (string)$value['value'] === '2'));
+        $this->assertCount(1, $saved);
+        $options->setData('widget_values', ['display_type' => 'tax_class_id', 'target' => '2']);
+        $config = $this->configOf($this->element($field, '2', false, $options));
+        $this->assertSame('tax_class_id', $config['rows'][0]['display_type']);
+        $this->assertSame(
+            [['id' => '2', 'name' => (string)$saved[0]['label'], 'detail' => '']],
+            $config['rows'][0]['target:items']
+        );
+    }
+
+    /**
+     * Test a parameter that doesn't exist is named
+     */
+    public function testAParameterThatOptionsCannotDependOn(): void
+    {
+        $options = Bootstrap::getObjectManager()->create(Options::class);
+        $options->setData('widget_type', NewWidget::class);
+        $field = ['type' => 'select', 'depends_on' => 'nothing', 'source_model' => ProductAttributeValues::class];
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('The row field "target" depends on "nothing", which doesn\'t exist.');
+        $this->element($field, '', false, $options);
     }
 
     /**

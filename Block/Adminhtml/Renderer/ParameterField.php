@@ -24,15 +24,24 @@ class ParameterField extends Repeatable
     protected string $_repeaterTemplate = 'MageOS_AdvancedWidget::widget/field/parameter/row.phtml';
 
     /**
+     * The parameter the options of this one depend on
+     *
+     * @var array<string, mixed>|null
+     */
+    private ?array $parentField = null;
+
+    /**
      * The field of a parameter with its saved value
      *
      * @param AbstractElement $element the parameter in the widget form
      * @param array<string,mixed> $field the field's definition, as in a rows class
+     * @param array<string,mixed>|null $parentField `label`, `multiple`, `default` and `value` of `depends_on`
      * @return string
      * @throws LocalizedException
      */
-    public function renderField(AbstractElement $element, array $field): string
+    public function renderField(AbstractElement $element, array $field, ?array $parentField = null): string
     {
+        $this->parentField = $parentField;
         $this->element = clone $element;
         $name = $this->getParameterName();
         $type = (string)($field['type'] ?? '');
@@ -45,7 +54,13 @@ class ParameterField extends Repeatable
         $this->setData('rows', [$name => $field]);
         $default = $type === 'colorpicker' ? $this->getDefaultColor($field) : $field['default'] ?? '';
         $value = $this->isNewWidget($element) ? $default : $element->getData('value');
-        $this->element->setData('value', [[$name => is_scalar($value) ? (string)$value : '']]);
+        $row = [$name => is_scalar($value) ? (string)$value : ''];
+        if ($parentField !== null) {
+            // for the names of the saved options
+            $parentValue = $parentField[$this->isNewWidget($element) ? 'default' : 'value'] ?? '';
+            $row[(string)$field['depends_on']] = is_scalar($parentValue) ? (string)$parentValue : '';
+        }
+        $this->element->setData('value', [$row]);
 
         return $this->toHtml();
     }
@@ -102,6 +117,18 @@ class ParameterField extends Repeatable
             $name,
             parent::getRepeaterTemplate($element, $fields, $parameterName)
         );
+    }
+
+    /**
+     * The field another one depends on is another parameter of the widget
+     *
+     * @param string $name
+     * @param array<int|string,array<string,mixed>> $rows
+     * @return array<string, mixed>|null
+     */
+    protected function getParentField(string $name, array $rows): ?array
+    {
+        return $this->parentField;
     }
 
     /**

@@ -6,7 +6,10 @@ namespace MageOS\AdvancedWidget\Block\WidgetField;
 use MageOS\AdvancedWidget\Block\Adminhtml\Renderer\ParameterField;
 use Magento\Backend\Block\Template;
 use Magento\Framework\Data\Form\Element\AbstractElement;
+use Magento\Framework\DataObject;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Widget\Block\Adminhtml\Widget\Options;
+use Magento\Widget\Model\Widget;
 
 /**
  * A field type of the repeatable rows as a widget parameter of its own: a link, a colour, several products...
@@ -20,6 +23,21 @@ class Field extends Template
      * Keys that are true or false; widget.xml gives them as text
      */
     private const FLAGS = ['multiple', 'searchable'];
+
+    /**
+     * Constructor
+     *
+     * @param Template\Context $context
+     * @param Widget $widget
+     * @param array<string,mixed> $data
+     */
+    public function __construct(
+        Template\Context $context,
+        private readonly Widget $widget,
+        array $data = []
+    ) {
+        parent::__construct($context, $data);
+    }
 
     /**
      * Adds the field to the parameter
@@ -39,11 +57,46 @@ class Field extends Template
 
         /** @var ParameterField $renderer */
         $renderer = $this->getLayout()->createBlock(ParameterField::class);
-        $html = $renderer->renderField($element, $field);
+        $html = $renderer->renderField($element, $field, $this->getParentField($element, $field));
         // the parameter's own field (a label) would show the value as text next to the field
         $element->setValue(null);
         $element->setData('after_element_html', $html);
 
         return $element;
+    }
+
+    /**
+     * What the renderer needs of the parameter in `depends_on`: one with this block, or one of Magento's own types
+     *
+     * @param AbstractElement $element
+     * @param array<string,mixed> $field
+     * @return array<string, mixed>|null null without `depends_on`, or when the widget has no such parameter
+     */
+    private function getParentField(AbstractElement $element, array $field): ?array
+    {
+        $name = (string)($field['depends_on'] ?? '');
+        $options = $element->getForm()->getData('parent');
+        if ($name === '' || !$options instanceof Options) {
+            return null;
+        }
+        $parameters = $this->widget->getConfigAsObject((string)$options->getData('widget_type'))->getData('parameters');
+        foreach (is_array($parameters) ? $parameters : [] as $parameter) {
+            if ($parameter->getData('key') !== $name) {
+                continue;
+            }
+            $helper = $parameter->getData('helper_block');
+            $definition = $helper instanceof DataObject ? (array)$helper->getData('field') : [];
+            $values = $options->getData('widget_values');
+
+            return [
+                'label' => (string)$parameter->getData('label'),
+                'multiple' => $parameter->getData('type') === 'multiselect'
+                    || filter_var($definition['multiple'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'default' => $definition['default'] ?? $parameter->getData('value'),
+                'value' => is_array($values) ? $values[$name] ?? '' : '',
+            ];
+        }
+
+        return null;
     }
 }

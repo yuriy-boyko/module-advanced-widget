@@ -816,12 +816,13 @@ class Repeatable extends Template implements FormElementRenderer
             }
             if ($this->fieldOptions->isDependent($field)) {
                 $parent = (string)$field['depends_on'];
-                if (!isset($rows[$parent])) {
+                $parentField = $this->getParentField($parent, $rows);
+                if ($parentField === null) {
                     throw new LocalizedException(
                         __('The row field "%1" depends on "%2", which doesn\'t exist.', (string)$fieldName, $parent)
                     );
                 }
-                if (!empty($rows[$parent]['multiple'])) {
+                if (!empty($parentField['multiple'])) {
                     throw new LocalizedException(__(
                         'The row field "%1" depends on "%2", which can\'t have several values.',
                         (string)$fieldName,
@@ -832,7 +833,8 @@ class Repeatable extends Template implements FormElementRenderer
                     'source' => $this->fieldOptions->encodeSource((string)$field['source_model']),
                     'dependsOn' => $parent,
                     // phpcs:ignore Magento2.Translation.ConstantUsage -- the label is declared by the row class
-                    'dependsOnLabel' => (string)__($rows[$parent]['label'] ?? $parent),
+                    'dependsOnLabel' => (string)__($parentField['label'] ?? $parent),
+                    'isParameter' => !isset($rows[$parent]),
                 ];
             } elseif ($this->getVariant($field) !== '') {
                 $fieldOptions[(string)$fieldName] = [
@@ -842,6 +844,18 @@ class Repeatable extends Template implements FormElementRenderer
         }
 
         return $fieldOptions;
+    }
+
+    /**
+     * The definition of the field another one depends on
+     *
+     * @param string $name
+     * @param array<int|string,array<string,mixed>> $rows the row fields
+     * @return array<string, mixed>|null null when there is no such field
+     */
+    protected function getParentField(string $name, array $rows): ?array
+    {
+        return $rows[$name] ?? null;
     }
 
     /**
