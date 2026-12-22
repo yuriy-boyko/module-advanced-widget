@@ -6,7 +6,12 @@
  * Gives the component of a custom field type (see js/rows.js). The renderer adds what the list shows of the saved
  * entities as `<field>:items` ({id, name, detail, image}, see Repeatable::getValues()).
  */
-define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, $t) {
+define([
+    'jquery',
+    'mage/translate',
+    'MageOS_AdvancedWidget/js/widget-fieldset',
+    'jquery-ui-modules/sortable'
+], function ($, $t, widgetFieldset) {
     'use strict';
 
     /**
@@ -210,7 +215,11 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
             if (table) {
                 return table;
             }
-            table = tables[id] = {control: control, $input: $(), $form: $('#' + htmlId + '_container').closest('form')};
+            table = tables[id] = {
+                control: control,
+                $input: $(),
+                $form: widgetFieldset($('#' + htmlId + '_container'))
+            };
             table.open = options.createSelection(control, {
                 selected: function () {
                     return idsOf(table.$input).map(function (entityId) {
