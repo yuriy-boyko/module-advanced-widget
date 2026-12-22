@@ -275,3 +275,43 @@
     max-width: 400px;
     width: 100%;
 }
+
+//
+//  Loader of a field until its scripts are loaded (widget/loader.phtml)
+//  _____________________________________________
+
+.mageos-loader {
+    align-items: center;
+    //  Not shown when the field is ready at once
+    animation: mageos-loader-show .2s .3s both;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 0;
+    .spinner {
+        font-size: 2.4rem;
+        margin: 0;
+    }
+    .mage-error {
+        flex-basis: 100%;
+    }
+    &.mageos-loader-failed {
+        color: @mageos-aw-row-error__color;
+        .spinner {
+            display: none;
+        }
+    }
+}
+
+@keyframes mageos-loader-show {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.mageos-loading .col-actions-add > button {
+    display: none;
+}

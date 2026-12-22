@@ -17,7 +17,6 @@ $isRequired = isset($fieldData['required']) && $fieldData['required'];
 $requiredClass = $isRequired ? 'required-entry _required valid' : '';
 /** The name of the field in the rows of the parameter (mage/template code for the row index) */
 $rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- data.index %>][' . $fieldName . ']';
-$defaultColor = $fieldData['default'] ?? '#FFFFFF';
 ?>
 <input data-field="<?= /** @noEscape */ $fieldName; ?>"
     <?php if ($isModal): ?>
@@ -27,7 +26,6 @@ $defaultColor = $fieldData['default'] ?? '#FFFFFF';
         id="<?= /** @noEscape */ "colorpicker_{$htmlId}_{$fieldName}_<%- data.index %>"; ?>"
     <?php endif; ?>
        data-type="<?= /** @noEscape */ $fieldData['type'] ?>"
-       data-default="<?= $escaper->escapeHtmlAttr($defaultColor); ?>"
        name="<?= /** @noEscape */ $htmlName; ?>[<%- data.index %>][<?= /** @noEscape */ $fieldName; ?>]"
        value="<%- data.<?= /** @noEscape */ $fieldName; ?> %>"
     <?php if ($isRequired): ?>

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\ViewModel;
 
+use MageOS\AdvancedWidget\Model\CacheTags;
 use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Helper\Image as ImageHelper;
@@ -32,11 +33,13 @@ class ProductData implements ArgumentInterface
      * @param ProductRepositoryInterface $productRepository
      * @param ImageHelper $imageHelper
      * @param LoggerInterface $logger
+     * @param CacheTags $cacheTags
      */
     public function __construct(
         protected ProductRepositoryInterface $productRepository,
         protected ImageHelper $imageHelper,
-        protected LoggerInterface $logger
+        protected LoggerInterface $logger,
+        protected CacheTags $cacheTags
     ) {
     }
 
@@ -49,6 +52,7 @@ class ProductData implements ArgumentInterface
      */
     public function getProductById(int $id, ?array $images = null): ?ProductInterface
     {
+        $this->cacheTags->add(Product::CACHE_TAG, $id);
         try {
             $product = $this->productRepository->getById($id);
         } catch (NoSuchEntityException $e) {

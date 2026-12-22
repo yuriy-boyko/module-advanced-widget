@@ -53,9 +53,15 @@ class SaveRepeatableItems
     {
         $parameters = $this->getParameterConfig($widget, $type);
         foreach ($params as $name => $value) {
-            if (is_array($value) && $this->isRepeatable((string)$name, $parameters)) {
-                $params[$name] = $this->serialize($value);
+            if (!is_array($value) || !$this->isRepeatable((string)$name, $parameters)) {
+                continue;
             }
+            if ($name === 'conditions') {
+                // Magento would encode it again; it saves this parameter as `conditions_encoded` and reads it there
+                unset($params[$name]);
+                $name = 'conditions_encoded';
+            }
+            $params[$name] = $this->serialize($value);
         }
 
         return $params;

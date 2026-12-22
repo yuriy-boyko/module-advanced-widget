@@ -26,6 +26,7 @@ define([
     'require',
     'MageOS_AdvancedWidget/js/product-selection',
     'MageOS_AdvancedWidget/js/form-errors',
+    'MageOS_AdvancedWidget/js/loader',
     'MageOS_AdvancedWidget/js/field/field-options',
     'MageOS_AdvancedWidget/js/visible-if',
     'MageOS_AdvancedWidget/js/row-validation',
@@ -35,7 +36,7 @@ define([
     'prototype',
     'mage/adminhtml/form',
     'mage/adminhtml/browser'
-], function ($, mageTemplate, $t, require, productSelection, formErrors, fieldOptions, visibleIf, rowValidation) {
+], function ($, mageTemplate, $t, require, productSelection, formErrors, loader, fieldOptions, visibleIf, rowValidation) {
     'use strict';
 
     /**
@@ -96,7 +97,7 @@ define([
          * @returns {jQuery} the input of a field of a table row
          */
         function rowInput(name, index, field) {
-            return $('[name="parameters[' + name + '][' + index + '][' + field + ']"]');
+            return $container.find('[name="parameters[' + name + '][' + index + '][' + field + ']"]');
         }
 
         /**
@@ -132,9 +133,9 @@ define([
                 var values = {};
 
                 values[field] = product.id;
-                values[field + '_sku'] = product.sku;
-                values[field + '_name'] = product.name;
-                values[field + '_image'] = product.image;
+                values[field + ':items'] = [
+                    {id: product.id, name: product.name, detail: product.sku, image: product.image}
+                ];
                 control.addItem($.extend({}, newRow, values));
             });
         }
@@ -327,9 +328,22 @@ define([
                 control[component.name] = component.fields;
                 components.push(loaded[i]);
             });
-            config.rows.forEach(function (row) {
+            loader.each(config.rows, function (row) {
                 control.addItem(row);
+            }, function () {
+                return document.contains($container[0]);
+            }).done(ready).fail(function () {
+                loader.fail($field);
             });
+        }, function (error) {
+            console.error(error);
+            loader.fail($field);
+        });
+
+        /**
+         * All rows are in the table: the buttons work and the form can be saved
+         */
+        function ready() {
             $field.find('.col-actions-add button').not('.mageos-rows-add-products').on('click', function () {
                 return control.addItem(newRow);
             });
@@ -342,7 +356,9 @@ define([
                     apply: addProductRows
                 }));
             }
-        });
+            loader.done($field);
+            $container.trigger('mageosRowsChange');
+        }
 
         return control;
     };

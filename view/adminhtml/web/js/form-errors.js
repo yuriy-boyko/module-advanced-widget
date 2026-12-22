@@ -57,7 +57,8 @@ define(['jquery', 'mage/translate'], function ($, $t) {
             var table = this;
 
             markTable(table, elements.some(function (element) {
-                return $.contains(table, element);
+                // a table that is still loading has its own message
+                return $.contains(table, element) && !$(element).closest('.mageos-loader').length;
             }));
         });
         $form.find('tbody[data-rows-parameter] > tr').each(function () {

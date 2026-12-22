@@ -3,12 +3,15 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\ViewModel;
 
+use MageOS\AdvancedWidget\Model\CacheTags;
+use MageOS\AdvancedWidget\Model\FieldValue;
 use MageOS\AdvancedWidget\Model\LinkParser;
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Category;
 use Magento\Catalog\Model\Product;
 use Magento\Cms\Helper\Page as PageHelper;
+use Magento\Cms\Model\Page;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
@@ -21,11 +24,6 @@ use Magento\Store\Model\StoreManagerInterface;
 class LinkData implements ArgumentInterface
 {
     /**
-     * Schemes of a typed URL that give a link
-     */
-    private const SCHEMES = ['http', 'https', 'mailto', 'tel'];
-
-    /**
      * Constructor
      *
      * @param LinkParser $linkParser
@@ -34,6 +32,8 @@ class LinkData implements ArgumentInterface
      * @param PageHelper $pageHelper
      * @param StoreManagerInterface $storeManager
      * @param UrlInterface $urlBuilder
+     * @param FieldValue $fieldValue
+     * @param CacheTags $cacheTags
      */
     public function __construct(
         private readonly LinkParser $linkParser,
@@ -41,7 +41,9 @@ class LinkData implements ArgumentInterface
         private readonly CategoryRepositoryInterface $categoryRepository,
         private readonly PageHelper $pageHelper,
         private readonly StoreManagerInterface $storeManager,
-        private readonly UrlInterface $urlBuilder
+        private readonly UrlInterface $urlBuilder,
+        private readonly FieldValue $fieldValue,
+        private readonly CacheTags $cacheTags
     ) {
     }
 
@@ -62,7 +64,7 @@ class LinkData implements ArgumentInterface
             return match ($link['type']) {
                 LinkParser::TYPE_PRODUCT => $this->getProductUrl($link['id']),
                 LinkParser::TYPE_CATEGORY => $this->getCategoryUrl($link['id']),
-                LinkParser::TYPE_PAGE => (string)$this->pageHelper->getPageUrl((string)$link['id']),
+                LinkParser::TYPE_PAGE => $this->getPageUrl($link['id']),
                 default => $this->getTypedUrl($link['url']),
             };
         } catch (NoSuchEntityException $e) {
@@ -82,6 +84,19 @@ class LinkData implements ArgumentInterface
     }
 
     /**
+     * Page URL
+     *
+     * @param int $id
+     * @return string
+     */
+    private function getPageUrl(int $id): string
+    {
+        $this->cacheTags->add(Page::CACHE_TAG, $id);
+
+        return (string)$this->pageHelper->getPageUrl((string)$id);
+    }
+
+    /**
      * Product URL
      *
      * @param int $id
@@ -91,6 +106,7 @@ class LinkData implements ArgumentInterface
     private function getProductUrl(int $id): string
     {
         $store = $this->storeManager->getStore();
+        $this->cacheTags->add(Product::CACHE_TAG, $id);
         $product = $this->productRepository->getById($id, false, (int)$store->getId());
         $hasPage = $product instanceof Product
             && $product->isVisibleInCatalog()
@@ -110,6 +126,7 @@ class LinkData implements ArgumentInterface
     private function getCategoryUrl(int $id): string
     {
         $store = $this->storeManager->getStore();
+        $this->cacheTags->add(Category::CACHE_TAG, $id);
         $category = $this->categoryRepository->get($id, (int)$store->getId());
         $hasPage = $category instanceof Category
             && $store instanceof Store
@@ -130,12 +147,8 @@ class LinkData implements ArgumentInterface
      */
     private function getTypedUrl(string $url): string
     {
-        // browsers ignore control characters in a scheme ("java\nscript:")
-        $url = (string)preg_replace('/[\x00-\x1f\x7f]+/', '', $url);
-        if (preg_match('/^([^\/?#:]*):/', $url, $match)) {
-            return in_array(strtolower($match[1]), self::SCHEMES, true) ? $url : '';
-        }
-        if ($url === '' || str_contains('/?#', $url[0])) {
+        $url = $this->fieldValue->safeUrl($url);
+        if ($url === '' || str_contains('/?#', $url[0]) || preg_match('/^[^\/?#:]*:/', $url)) {
             return $url;
         }
         $path = substr($url, 0, strcspn($url, '?#'));

@@ -43,10 +43,9 @@ $rowName = 'parameters[' . $escaper->escapeHtmlAttr($parameterName) . '][<%- dat
         <?php endif; ?>
         class="product-input <?= /* @noEscape */ $requiredClass ?>" />
 <div class="file-uploader-preview" style="display:none; padding: 10px;">
-    <div><strong class="preview-name"><%- data.<?= /** @noEscape */ $fieldName; ?>_name %></strong></div>
-    <div class="preview-sku"><%- data.<?= /** @noEscape */ $fieldName; ?>_sku %></div>
-    <img class="preview-image" width="75" style="padding-top: 10px;"
-         src="<%- data.<?= /** @noEscape */ $fieldName; ?>_image %>" />
+    <div><strong class="preview-name"></strong></div>
+    <div class="preview-sku"></div>
+    <img class="preview-image" width="75" style="padding-top: 10px;" alt="" />
     <div class="actions">
         <button type="button" class="action-remove" data-linked-input="<?= /* @noEscape */ $rowName ?>">
             <span><?= $escaper->escapeHtml(__('Delete product')); ?></span>

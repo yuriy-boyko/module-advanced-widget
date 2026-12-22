@@ -173,7 +173,10 @@ class FieldOptions
         $map = [];
         foreach ($options as $option) {
             if (is_array($option['value'])) {
-                $map[(string)$option['label']] = array_column($option['value'], 'label', 'value');
+                // groups with the same label (stores of two websites) become one
+                $label = (string)$option['label'];
+                $map[$label] = (is_array($map[$label] ?? null) ? $map[$label] : [])
+                    + array_column($option['value'], 'label', 'value');
             } else {
                 $map[(string)$option['value']] = $option['label'];
             }

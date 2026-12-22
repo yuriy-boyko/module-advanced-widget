@@ -39,8 +39,17 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   string must accept both forms (with and without spaces, `rgb()` for opaque colours).
 - **Constructors:** `Block\Adminhtml\Renderer\Repeatable` (no request, product repository or JSON serializer;
   `FieldValue`, `CategoryList`, `FieldOptions`, `LinkParser` and `PageList` required), `Plugin\SaveRepeatableItems` (no `Conditions`, arguments required) and
-  `ViewModel\ProductData` (a `LoggerInterface`) changed; subclasses or
+  `ViewModel\ProductData` (a `LoggerInterface` and `Model\CacheTags`) changed; subclasses or
   `di.xml` arguments that pass them must follow. `Repeatable::getWysiwygConfig()` returns an array.
+- **`getPreparedUrl()`** gives an empty string for a scheme other than `http`, `https`, `mailto` and `tel` (`javascript:`,
+  `data:`). Allow others (`sms`, `whatsapp`) with the `allowedSchemes` argument of `Model\FieldValue` in `di.xml`.
+- **`getPreparedDescription()`** gives sanitized HTML, as documented; it returned the value as it was stored.
+- **Cleared colours stay empty.** An empty colour of a saved row was replaced by the default when the widget was opened; now
+  only new rows, and rows saved before the field existed, get the default; a single colour parameter gets it in a new widget
+  only. Rows whose colour 1.x stored empty by mistake
+  stay empty until a colour is chosen.
+- **The variables button** of the WYSIWYG parameter is gone: the variables were printed as text.
+- **`AbstractColumns` implements `IdentityInterface`**: a widget with its own `getIdentities()` should add those of the parent.
 - **Plugins:** `WysiwygImagePlugin::aroundGetImageHtmlDeclaration()` was removed and `aroundGetOnInsertUrl()` is now
   `afterGetFilebrowserSetupObject()`; code that extended them must follow.
 - Deploy the admin static content after upgrading (`setup:static-content:deploy` in production; in developer mode
@@ -80,6 +89,12 @@ A major version: widget templates and code built on 1.x may need changes (see "U
 - A save that required fields block shows why: it scrolls to the first wrong field, and a row with wrong fields in the "Edit
   Row" modal gets a message that names them and opens the modal. A message above the rows says so too.
 - `Model\RepeatableValueEncoder` and `Model\FieldValue`, the services behind the encoding of rows and the helpers.
+- Cached pages are refreshed when a product, category or page shown through `ViewModel\ProductData`, `CategoryData` or
+  `LinkData` changes (`Model\CacheTags`). See the README, "Full page cache".
+- The colour picker can clear a colour.
+- A loader in the rows tables and fields of a widget form until their scripts are loaded (`js/loader.js`, `widget/loader.phtml`). "Add Row"
+  did nothing before that, and a widget saved meanwhile could lose its rows: now it can't be saved until they are there. Long
+  lists of rows are drawn in steps, so the page doesn't freeze.
 - Translations: `i18n/en_US.csv` and `i18n/it_IT.csv` (Italian) for the rows table, the Edit Row modal and the image
   and product fields.
 - Composer dependency `ezyang/htmlpurifier` (`^4.14`), used by `getHtml()` / `getRowHtml()`. Recent Magento versions already install it, but older ones don't require it.
@@ -100,6 +115,20 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   `ViewModel\ProductData::getProductById()` takes the image keys to resize as an optional second argument.
 - **Templates that print a WYSIWYG parameter without `getHtml()` / `getRowHtml()` may need an update.** With Magento's new media gallery, images inserted into a WYSIWYG widget field are now stored as `{{media url="..."}}` (static URLs are no longer forced in every editor). Only the helpers (or Magento's page/block filter) turn the directive into a URL; `html_entity_decode($block->getData('content'))` prints it as text. Values saved before are not affected. See the README, "WYSIWYG".
 ### Fixed
+- All rows of a parameter were lost on save when one text had about 8,000 characters or more. Rows that can't be encoded now
+  stop the save with an error.
+- A product chosen or deleted in the "Edit Row" modal changed the row at once, also when the modal was closed without saving.
+- A row field named like a display key of a product field (`product_name` next to `product`) showed and saved the name of the
+  product instead of its own value.
+- Choosing or deleting a product and deleting an image didn't trigger `change`, so fields with `visible_if` didn't follow.
+- `select` options: of two groups with the same label (store views of two websites, for example) only the last was shown.
+- Rows are also encoded when a widget is saved outside of the admin (data patches, commands, the web API).
+- A repeatable parameter named `conditions` stopped the widget from being saved.
+- A stored value that is JSON but no list of rows (`5`, `true`) stopped the page or the widget form.
+- `Template::resolveExpression()`: expressions with a false condition were printed, and numbers or a `%` in a value stopped the
+  page.
+- The preview link of an image field could be a `javascript:` URL typed into the stored value.
+- `composer.json` and `module.xml` list `Magento_Eav`, which the attribute options use.
 - Required fields in the "Edit Row" modal were not checked the first time the modal was opened.
 - An image chosen in a row with the enhanced media gallery could keep the gallery's URL instead of its path (and show no
   preview): its `{{media}}` directive is url-encoded base64, which the field didn't decode.
@@ -150,7 +179,7 @@ A major version: widget templates and code built on 1.x may need changes (see "U
 - Links: `getPreparedUrl()` treated any value containing "http" as absolute, sent `#anchor`, `tel:` and `//host` links through the URL builder, and added a trailing slash (`gear.html/`); it now keeps those as typed and builds store URLs with the exact path.
 - Product picker in rows: allowed only to full-access admins (the ACL resource `MageOS_AdvancedWidget::widget_instance` doesn't exist); it now uses `Magento_Widget::widget_instance`, like Magento's widget product chooser.
 - A row whose product was deleted was removed from the widget when it was opened again; it is now kept and shows "Product ID … not found". The `<field>_sku/_name/_image` display keys are no longer looked up as product ids. Only the fields a row class declares with type `product` are looked up, so a text field such as `product_label` is no longer read as a product id (fields named `product...` still count when a renderer has no row definitions).
-- A row added in the form had no colour picker until the widget was opened again: its colours were stored empty (unless set in the "Edit Row" modal) instead of their `default`, and the next save changed them. The picker now starts with the row. Rows already saved with an empty colour get the default the next time the widget is saved, as before.
+- A row added in the form had no colour picker until the widget was opened again: its colours were stored empty (unless set in the "Edit Row" modal) instead of their `default`, and the next save changed them. The picker now starts with the row.
 - Colorpicker rows started white instead of their `default` colour when the widget was opened again.
 - `module.xml` sequence and `composer.json` now list the Magento modules the code uses (Backend, Store, Catalog, Cms, framework).
 - README: the title separator is `Block\Adminhtml\Renderer\Title` (`Block\WidgetField\Title` breaks the widget form); WYSIWYG and TextArea output documented with the new helpers.

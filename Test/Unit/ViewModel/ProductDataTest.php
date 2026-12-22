@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\Test\Unit\ViewModel;
 
+use MageOS\AdvancedWidget\Model\CacheTags;
 use MageOS\AdvancedWidget\ViewModel\ProductData;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Helper\Image as ImageHelper;
@@ -28,7 +29,12 @@ class ProductDataTest extends TestCase
             static fn (int $id) => $id === 1 ? $product : throw new NoSuchEntityException(__('no product'))
         );
 
-        return new ProductData($repository, $imageHelper, $logger ?? $this->createStub(LoggerInterface::class));
+        return new ProductData(
+            $repository,
+            $imageHelper,
+            $logger ?? $this->createStub(LoggerInterface::class),
+            new CacheTags()
+        );
     }
 
     /**
@@ -71,15 +77,18 @@ class ProductDataTest extends TestCase
 
             return $product->setData('entity_id', $id);
         });
+        $tags = new CacheTags();
         $data = new ProductData(
             $repository,
             $this->createStub(ImageHelper::class),
-            $this->createStub(LoggerInterface::class)
+            $this->createStub(LoggerInterface::class),
+            $tags
         );
 
         $ids = array_map(static fn ($product) => $product->getId(), $data->getProductsByIds('7, 9,3,7,x,', []));
 
         $this->assertSame([7, 3], $ids);
+        $this->assertSame(['cat_p_7', 'cat_p_9', 'cat_p_3'], $tags->getTags(), 'also of the missing product');
         $this->assertSame([], $data->getProductsByIds(''));
     }
 

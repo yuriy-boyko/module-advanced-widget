@@ -31,6 +31,11 @@ use Magento\Store\Model\Store;
 class Repeatable extends Template implements FormElementRenderer
 {
     /**
+     * Added to the name of a field: the key with what the form shows of its value. With a colon, so no field has it.
+     */
+    private const ITEMS = ':items';
+
+    /**
      * Tags a row field description can use.
      */
     private const DESCRIPTION_TAGS = [
@@ -218,10 +223,26 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
+     * The loader shown until the scripts of the field are loaded (js/loader.js)
+     *
+     * @return string
+     * @throws LocalizedException
+     */
+    public function getLoaderHtml(): string
+    {
+        return $this->getLayout()->createBlock(
+            Template::class,
+            '',
+            ['data' => ['template' => 'MageOS_AdvancedWidget::widget/loader.phtml']]
+        )->toHtml();
+    }
+
+    /**
      * The stored rows, for the form
      *
-     * Values are decoded. Fields with one product get its name, SKU and image; fields with several products and
-     * category fields the list of what they contain (`<field>_items`), fields with `depends_on` their saved options.
+     * Values are decoded. Product, category and link fields get the list of what they contain (`<field>:items`), fields
+     * with `depends_on` their saved options. Fields with one product also have its `<field>_name`, `<field>_sku` and
+     * `<field>_image`, unless the row has a field with this name.
      *
      * @return array<int|string, array<string, mixed>>
      */
@@ -231,7 +252,8 @@ class Repeatable extends Template implements FormElementRenderer
         if (!is_array($rows)) {
             return [];
         }
-        $rows = $this->addDisplayValues(array_filter($rows, 'is_array'));
+        $rows = array_map($this->addDefaultColors(...), array_filter($rows, 'is_array'));
+        $rows = $this->addDisplayValues($rows);
 
         return $this->addDependentItems($this->decodeRowValues($rows));
     }
@@ -246,13 +268,49 @@ class Repeatable extends Template implements FormElementRenderer
         $row = [];
         foreach ($this->getRows() ?: [] as $fieldName => $field) {
             $value = $field['default'] ?? '';
-            // js/field/colorpicker.js sets the default colour, also in a saved row without a colour
             if ($value !== '' && ($field['type'] ?? null) !== 'colorpicker') {
                 $row[(string)$fieldName] = implode(',', array_map($this->toValue(...), (array)$value));
             }
         }
 
-        return $this->addDependentItems($this->addDisplayValues([$row]))[0];
+        return $this->addDependentItems($this->addDisplayValues([$this->addDefaultColors($row)]))[0];
+    }
+
+    /**
+     * Gives a row the starting colour of the colour fields it doesn't have
+     *
+     * These are new rows, and rows saved before the field was added to the widget. A cleared colour stays empty.
+     *
+     * @param array<string,mixed> $row
+     * @return array<string, mixed>
+     */
+    private function addDefaultColors(array $row): array
+    {
+        foreach ($this->getRows() ?: [] as $fieldName => $field) {
+            if (($field['type'] ?? null) === 'colorpicker' && !isset($row[$fieldName])) {
+                $row[(string)$fieldName] = $this->getDefaultColor($field);
+            }
+        }
+
+        return $row;
+    }
+
+    /**
+     * The starting colour of a colour field, a hex colour as rgb() like the colour picker stores it
+     *
+     * @param array<string,mixed> $field the field's definition
+     * @return string
+     */
+    protected function getDefaultColor(array $field): string
+    {
+        $color = (string)($field['default'] ?? '') ?: '#FFFFFF';
+        if (preg_match('/^#([0-9a-f]{3}|[0-9a-f]{6})$/i', $color, $match)) {
+            $hex = strlen($match[1]) === 3 ? (string)preg_replace('/./', '$0$0', $match[1]) : $match[1];
+
+            return 'rgb(' . implode(', ', array_map('hexdec', str_split($hex, 2))) . ')';
+        }
+
+        return $color;
     }
 
     /**
@@ -274,17 +332,18 @@ class Repeatable extends Template implements FormElementRenderer
      */
     private function addDisplayValues(array $rows): array
     {
+        $fields = $this->getRows() ?: [];
         $products = $this->loadProducts($rows);
         $categories = $this->loadCategories($rows);
         foreach ($rows as $index => $row) {
             foreach ($row as $key => $value) {
                 $type = $this->getFieldType((string)$key);
                 if ($type === 'link') {
-                    $rows[$index][$key . '_items'] = $this->describeLink($value, $products, $categories);
+                    $rows[$index][$key . self::ITEMS] = $this->describeLink($value, $products, $categories);
                     continue;
                 }
                 if ($type === 'product' && $this->isMultiple((string)$key)) {
-                    $rows[$index][$key . '_items'] = array_map(function (int $id) use ($products): array {
+                    $rows[$index][$key . self::ITEMS] = array_map(function (int $id) use ($products): array {
                         $product = $this->describeProduct($products[$id] ?? null, $id);
 
                         return $this->listItem($id, $product['name'], $product['sku'], $product['image']);
@@ -292,7 +351,7 @@ class Repeatable extends Template implements FormElementRenderer
                     continue;
                 }
                 if ($type === 'category') {
-                    $rows[$index][$key . '_items'] = array_map(fn (int $id): array => $this->listItem(
+                    $rows[$index][$key . self::ITEMS] = array_map(fn (int $id): array => $this->listItem(
                         $id,
                         $categories[$id]['name'] ?? (string)__('Category ID %1 not found', (string)$id),
                         $categories[$id]['path'] ?? ''
@@ -303,8 +362,14 @@ class Repeatable extends Template implements FormElementRenderer
                     continue;
                 }
                 // a deleted product keeps the row (and the stored id)
-                foreach ($this->describeProduct($products[(int)$value] ?? null, $value) as $name => $text) {
-                    $rows[$index][$key . '_' . $name] = $text;
+                $product = $this->describeProduct($products[(int)$value] ?? null, $value);
+                $rows[$index][$key . self::ITEMS] = [
+                    ['id' => (string)$value] + $this->listItem(0, $product['name'], $product['sku'], $product['image']),
+                ];
+                foreach ($product as $name => $text) {
+                    if (!isset($fields[$key . '_' . $name])) {
+                        $rows[$index][$key . '_' . $name] = $text;
+                    }
                 }
             }
         }
@@ -780,7 +845,7 @@ class Repeatable extends Template implements FormElementRenderer
     }
 
     /**
-     * Adds the name of the saved options of fields with `depends_on` (`<field>_items`): the form has no options of them
+     * Adds the name of the saved options of fields with `depends_on` (`<field>:items`): the form has no options of them
      *
      * @param array<int|string,array<string,mixed>> $rows decoded
      * @return array<int|string, array<string, mixed>>
@@ -802,7 +867,7 @@ class Repeatable extends Template implements FormElementRenderer
                 $options = $this->fieldOptions->toList(
                     $this->fieldOptions->getDependentOptions((string)$field['source_model'], (string)$parent)
                 );
-                $rows[$index][$fieldName . '_items'] = array_values(array_filter(
+                $rows[$index][$fieldName . self::ITEMS] = array_values(array_filter(
                     $options,
                     static fn (array $option): bool => in_array($option['id'], $ids, true)
                 ));

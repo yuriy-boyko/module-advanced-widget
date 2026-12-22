@@ -17,7 +17,8 @@ $rows = $block->getRows() ?: [];
 $tableFields = array_filter($rows, static fn ($row) => !isset($row['preview']) || $row['preview'] !== false);
 $config = $block->getRowsConfig($id);
 ?>
-<div class="repeatable_widget admin__field field" id="repeatable_widget_<?= $escaper->escapeHtmlAttr($htmlId) ?>">
+<div class="repeatable_widget admin__field field mageos-loading"
+     id="repeatable_widget_<?= $escaper->escapeHtmlAttr($htmlId) ?>">
     <label class="label admin__field-label">
         <span><?= $escaper->escapeHtml($element->getLabel()) ?></span>
     </label>
@@ -42,6 +43,7 @@ $config = $block->getRowsConfig($id);
                 <td class="col-actions-add" colspan="<?= count($tableFields) + 2 ?>">
                     <?= $block->getAddButtonHtml() ?>
                     <?= $block->getAddProductsButtonHtml() ?>
+                    <?= /* @noEscape */ $block->getLoaderHtml() ?>
                 </td>
             </tr>
             </tfoot>
@@ -58,10 +60,13 @@ $config = $block->getRowsConfig($id);
 <?php endforeach; ?>
 <div id="<?= $escaper->escapeHtmlAttr($config['editorId']) ?>" style="display:none;"></div>
 <?php
+$fieldId = json_encode((string)$htmlId, JSON_HEX_TAG | JSON_HEX_APOS | JSON_THROW_ON_ERROR);
 $configJson = json_encode(
     $config,
     JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
 );
-$script = "require(['MageOS_AdvancedWidget/js/rows'], function (rows) { rows({$configJson}); });";
+$script = "require(['MageOS_AdvancedWidget/js/loader'], function (loader) {"
+    . " loader.start('MageOS_AdvancedWidget/js/rows', {$configJson},"
+    . " '#repeatable_widget_' + {$fieldId}); });";
 ?>
 <?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>

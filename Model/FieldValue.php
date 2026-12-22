@@ -117,6 +117,25 @@ class FieldValue
     }
 
     /**
+     * A link for `href`, or an empty string when it has a scheme that isn't allowed (`javascript:`, `data:`)
+     *
+     * @param string $url decoded
+     * @return string
+     */
+    public function safeUrl(string $url): string
+    {
+        // browsers ignore control characters ("java\nscript:")
+        $url = trim((string)preg_replace('/[\x00-\x1f\x7f]+/', '', $url));
+        if (preg_match('/^([^\/?#:]*):/', $url, $match)
+            && !in_array(strtolower($match[1]), $this->allowedSchemes, true)
+        ) {
+            return '';
+        }
+
+        return $url;
+    }
+
+    /**
      * Decoded plain text, escaped, with line breaks turned into `<br />`.
      *
      * @param mixed $value

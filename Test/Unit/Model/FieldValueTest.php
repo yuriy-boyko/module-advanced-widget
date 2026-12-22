@@ -148,4 +148,18 @@ class FieldValueTest extends TestCase
             $this->fieldValue->html('{{media url="wysiwyg/a.jpg"}}', false)
         );
     }
+
+    /**
+     * Test the schemes of a link
+     */
+    public function testSafeUrl(): void
+    {
+        foreach (['https://a.test/x:y', 'MAILTO:a@b.c', '/a:b', '#a:b', '?a=b:c', 'a/b:c', ''] as $url) {
+            $this->assertSame($url, $this->fieldValue->safeUrl($url));
+        }
+        foreach (['javascript:x()', " Java\nScript:x()", "\x01data:text/html,x", 'sms:123'] as $url) {
+            $this->assertSame('', $this->fieldValue->safeUrl($url));
+        }
+        $this->assertSame('sms:123', (new FieldValue(new Escaper(), 'p', ['sms']))->safeUrl('sms:123'));
+    }
 }

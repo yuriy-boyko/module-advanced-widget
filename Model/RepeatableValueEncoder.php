@@ -6,6 +6,7 @@ namespace MageOS\AdvancedWidget\Model;
 use InvalidArgumentException;
 use Magento\Framework\Data\Wysiwyg\Normalizer;
 use Magento\Widget\Helper\Conditions;
+use RuntimeException;
 
 /**
  * Turns the rows of a repeatable parameter into a value that fits in a widget directive attribute, and back.
@@ -59,6 +60,7 @@ class RepeatableValueEncoder
      *
      * @param array<int|string,mixed> $rows
      * @return string
+     * @throws RuntimeException when the rows can't be encoded: saving nothing instead would delete them
      */
     public function encode(array $rows): string
     {
@@ -71,11 +73,15 @@ class RepeatableValueEncoder
         // "media/" only occurs inside strings (JSON syntax has no letters outside them except true/false/null)
         $json = str_replace(self::MEDIA_PATH, 'media' . $this->unicodeEscapes(['/'])['/'], $json);
         $braces = $this->unicodeEscapes(self::BRACE_CHARACTERS);
-        $json = (string)preg_replace_callback(
-            '/"(?:[^"\\\\]|\\\\.)*"/u',
+        // possessive: with backtracking a text of 8 KB uses up the stack of the regular expression
+        $json = preg_replace_callback(
+            '/"(?:[^"\\\\]++|\\\\.)*+"/u',
             static fn (array $match): string => strtr($match[0], $braces),
             $json
         );
+        if ($json === null) {
+            throw new RuntimeException('The rows could not be encoded: ' . preg_last_error_msg());
+        }
 
         return $this->normalizer->replaceReservedCharacters($json);
     }
@@ -115,6 +121,12 @@ class RepeatableValueEncoder
         if ($value === '') {
             return [];
         }
-        return $this->conditions->decode($value);
+        /** @var mixed $rows a value that was never one of rows ("5") can be valid JSON too */
+        $rows = $this->conditions->decode($value);
+        if (!is_array($rows)) {
+            throw new InvalidArgumentException('The value has no rows.');
+        }
+
+        return $rows;
     }
 }

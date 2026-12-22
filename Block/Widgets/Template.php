@@ -23,21 +23,17 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
         $output = [];
 
         foreach ($expressions as $expression => $condition) {
+            if (!$condition) {
+                continue;
+            }
             if (is_string($expression)) {
-                if ($condition) {
-                    $params["0"] = $condition;
-                }
-                $expression = $this->evaluateExpression($expression, $params);
-                if ($expression) {
-                    $output[] = $expression;
-                }
+                $params['0'] = $condition;
             } else {
-                if ($expression = $this->evaluateExpression(
-                    $condition,
-                    $params
-                )) {
-                    $output[] = $expression;
-                }
+                $expression = (string)$condition;
+            }
+            $expression = $this->evaluateExpression($expression, $params);
+            if ($expression !== '') {
+                $output[] = $expression;
             }
         }
 
@@ -65,7 +61,7 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
         $output = preg_replace_callback(
             '/\[((?:[^\[\]]+|(?R))*)\]/',
             function ($matches) use (&$optionals) {
-                return '%' . array_push($optionals, $matches[1]) . '$s';
+                return $this->optionalMark(array_push($optionals, $matches[1]));
             },
             $expression,
         ) ?? '';
@@ -79,6 +75,17 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
         );
 
         return $expressions[$expression] = [$output, $parameters, $optionals];
+    }
+
+    /**
+     * The place of an optional part in an expression, as text that a class name or a value can't contain
+     *
+     * @param int $number
+     * @return string
+     */
+    private function optionalMark(int $number): string
+    {
+        return "\0" . $number . "\0";
     }
 
     /**
@@ -102,9 +109,11 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
 
             $regex = isset($match[4]) ? "/^({$match[4]})$/" : '';
             $value = $params[(string)$name] ?? '';
+            // a number or `true` is printed as text; a list can't be
+            $value = is_scalar($value) || $value instanceof \Stringable ? (string)$value : '';
             $result = $regex
                 ? preg_match($regex, $value)
-                : $value || (is_string($value) && $value !== '');
+                : $value !== '';
 
             if ($result xor $negate) {
                 $output = str_replace($parameter, $empty ? '' : $value, $output);
@@ -114,13 +123,13 @@ class Template extends \Magento\Framework\View\Element\Template implements \Mage
         }
 
         if ($optionals) {
-            $args = [$output];
+            $values = [];
 
-            foreach ($optionals as $match) {
-                $args[] = $this->evaluateExpression($match, $params);
+            foreach ($optionals as $index => $match) {
+                $values[$this->optionalMark($index + 1)] = $this->evaluateExpression($match, $params);
             }
 
-            $output = sprintf(...$args);
+            $output = strtr($output, $values);
         }
 
         return trim($output);

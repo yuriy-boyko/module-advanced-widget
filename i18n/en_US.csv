@@ -15,6 +15,7 @@
 "Show / Hide Editor","Show / Hide Editor"
 "Apply","Apply"
 "Cancel","Cancel"
+"Clear Color Selection","Clear Color Selection"
 "Add Products","Add Products"
 "Add selected (%1)","Add selected (%1)"
 "Already in the rows","Already in the rows"
@@ -65,3 +66,5 @@
 "Yes","Yes"
 "No","No"
 "The widget parameter ""%1"" can't have the field type ""%2"".","The widget parameter ""%1"" can't have the field type ""%2""."
+"This field is still loading. Wait a moment, then save again.","This field is still loading. Wait a moment, then save again."
+"This field could not be loaded. Reload the page.","This field could not be loaded. Reload the page."

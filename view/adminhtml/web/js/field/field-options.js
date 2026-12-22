@@ -95,7 +95,7 @@ define(['jquery'], function ($) {
         },
 
         /**
-         * Keeps the names of the saved options of a row (`<field>_items`)
+         * Keeps the names of the saved options of a row (`<field>:items`)
          *
          * @param {Object} control
          * @param {String} field
@@ -104,7 +104,7 @@ define(['jquery'], function ($) {
         rememberSaved: function (control, field, data) {
             var definition = definitionOf(control, field);
 
-            remember(definition, String(data[definition.dependsOn] || ''), data[field + '_items'] || []);
+            remember(definition, String(data[definition.dependsOn] || ''), data[field + ':items'] || []);
         },
 
         /**

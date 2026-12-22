@@ -8,6 +8,9 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal'], function ($, $
     // the input waiting for a product, per product grid (one grid per rows table)
     var targets = {};
 
+    // what is shown of the products, by id
+    var known = {};
+
     /**
      * @param {jQuery} $input
      * @returns {jQuery}
@@ -17,21 +20,36 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal'], function ($, $
     }
 
     /**
-     * Shows a product in a field: in the table and, while the "Edit Row" modal is open, in the modal (same name)
+     * Shows the product a field has. Only this field: a product chosen in the "Edit Row" modal is not in the row until the
+     * modal is saved.
      *
      * @param {jQuery} $input
-     * @param {{id: String, name: String, sku: String, image: String}} product
      */
-    function showProduct($input, product) {
-        $('[name="' + $input.attr('name') + '"]').each(function () {
-            var $preview = preview($(this));
+    function draw($input) {
+        var id = $input.val(),
+            product = known[id] || {name: id, detail: '', image: ''},
+            $preview = preview($input);
 
-            $(this).val(product.id).attr('value', product.id);
-            $preview.find('.preview-name').text(product.name);
-            $preview.find('.preview-sku').text(product.sku);
-            $preview.find('.preview-image').attr('src', product.image);
-            $preview.toggle(product.id !== '');
-        });
+        $preview.find('.preview-name').text(product.name);
+        $preview.find('.preview-sku').text(product.detail);
+        if (product.image) {
+            $preview.find('.preview-image').attr('src', product.image).show();
+        } else {
+            $preview.find('.preview-image').removeAttr('src').hide();
+        }
+        $preview.toggle(id !== '');
+    }
+
+    /**
+     * Writes the product the user chose, or '' for none
+     *
+     * @param {jQuery} $input
+     * @param {String} id
+     */
+    function choose($input, id) {
+        $input.val(id).attr('value', id);
+        draw($input);
+        $input.trigger('change');
     }
 
     /**
@@ -50,7 +68,8 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal'], function ($, $
                 var detail = event.originalEvent.detail;
 
                 if (targets[id]) {
-                    showProduct(targets[id], detail);
+                    known[detail.id] = {name: detail.name, detail: detail.sku, image: detail.image};
+                    choose(targets[id], detail.id);
                 }
                 $grid.modal('closeModal');
             });
@@ -69,26 +88,28 @@ define(['jquery', 'mage/translate', 'Magento_Ui/js/modal/modal'], function ($, $
             productGrid(id).modal('openModal');
         });
         preview($input).find('button.action-remove').first().off('click').on('click', function () {
-            showProduct($input, {id: '', name: '', sku: '', image: ''});
+            choose($input, '');
+        });
+        // the value set by the "Edit Row" modal
+        $input.off('changeValue.mageosProduct').on('changeValue.mageosProduct', function () {
+            draw($input);
         });
     }
 
     return function (htmlId, id, control, parameterName, data, index, isModal) {
         (control.productFields || []).forEach(function (name) {
-            var $input = $('#' + (isModal ? 'edit_' : '') + name + '_' + htmlId + '_' + name + '_' + index),
-                $rowInput = $('#' + name + '_' + htmlId + '_' + name + '_' + index),
-                $rowPreview = preview($rowInput);
+            var $input = $('#' + (isModal ? 'edit_' : '') + name + '_' + htmlId + '_' + name + '_' + index);
 
             if (!$input.length) {
                 return;
             }
-            if (isModal && $input.val() !== '') {
-                // the modal shows the product of the row
-                preview($input).find('.preview-name').text($rowPreview.find('.preview-name').text());
-                preview($input).find('.preview-sku').text($rowPreview.find('.preview-sku').text());
-                preview($input).find('.preview-image').attr('src', $rowPreview.find('.preview-image').attr('src'));
+            // the modal shows the products of the table, which are known already
+            if (!isModal) {
+                (data[name + ':items'] || []).forEach(function (product) {
+                    known[product.id] = product;
+                });
             }
-            preview($input).toggle($input.val() !== '');
+            draw($input);
             bindInput($input, id);
         });
     };

@@ -75,7 +75,8 @@ class Wysiwyg extends Template
     protected function getEditorConfig(): DataObject
     {
         $config = $this->wysiwygConfig->getConfig([
-            'add_variables' => true,
+            // getHtml() doesn't replace variables, so a widget has to ask for them
+            'add_variables' => filter_var($this->getData('add_variables'), FILTER_VALIDATE_BOOLEAN),
             'add_widgets' => false,
             'add_images' => true
         ]);

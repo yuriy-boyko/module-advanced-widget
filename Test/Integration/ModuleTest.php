@@ -49,6 +49,22 @@ class ModuleTest extends TestCase
     }
 
     /**
+     * Test the rows are also encoded outside of the admin (data patches, commands, the web API)
+     */
+    #[AppArea(Area::AREA_WEBAPI_REST)]
+    public function testTheRowPluginsAreAttachedInOtherAreas(): void
+    {
+        $this->assertContains(
+            'mageos_save_widget_repeatable_items',
+            $this->pluginCodes(Widget::class, 'getWidgetDeclaration')
+        );
+        $this->assertContains(
+            'mageos_widget_instance_repeatable_items',
+            $this->pluginCodes(Instance::class, 'generateLayoutUpdateXml')
+        );
+    }
+
+    /**
      * The codes of the plugins of a method, before, around and after
      *
      * @param string $type

@@ -4,7 +4,7 @@
  * remove.
  *
  * Gives the component of a custom field type (see js/rows.js). The renderer adds what the list shows of the saved
- * entities as `<field>_items` ({id, name, detail, image}, see Repeatable::getValues()).
+ * entities as `<field>:items` ({id, name, detail, image}, see Repeatable::getValues()).
  */
 define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, $t) {
     'use strict';
@@ -263,7 +263,7 @@ define(['jquery', 'mage/translate', 'jquery-ui-modules/sortable'], function ($, 
                 if (options.remember) {
                     options.remember(control, name, data);
                 } else {
-                    (data[name + '_items'] || []).forEach(function (entity) {
+                    (data[name + ':items'] || []).forEach(function (entity) {
                         known[entity.id] = entity;
                     });
                 }

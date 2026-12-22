@@ -34,9 +34,10 @@ class ParameterFieldTest extends TestCase
         $this->assertSame('', $config['editTemplate']);
         $this->assertCount(1, $config['rows']);
         $this->assertSame('category:2', $config['rows'][0]['target']);
-        $this->assertSame('Default Category', $config['rows'][0]['target_items'][0]['name']);
+        $this->assertSame('Default Category', $config['rows'][0]['target:items'][0]['name']);
         $this->assertNull($element->getData('value'), 'the label of the parameter would show it as text');
         $this->assertStringNotContainsString('mageos_modal_product_selection_', $element->toHtml());
+        $this->assertStringContainsString('class="mageos-loader"', $element->toHtml());
     }
 
     /**
@@ -111,7 +112,7 @@ class ParameterFieldTest extends TestCase
      */
     private function configOf(AbstractElement $element): array
     {
-        $this->assertSame(1, preg_match('/field\((\{.*\})\); \}\);/s', $element->toHtml(), $match));
+        $this->assertSame(1, preg_match('/parameter-field\', (\{.*\}), \'#/s', $element->toHtml(), $match));
         $config = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
         $this->assertIsArray($config);
 
@@ -147,5 +148,19 @@ class ParameterFieldTest extends TestCase
         $this->assertInstanceOf(Field::class, $block);
 
         return $block->prepareElementHtml($element);
+    }
+
+    /**
+     * Test the default colour is only for a new widget
+     */
+    public function testTheColourOfASavedWidgetStaysEmpty(): void
+    {
+        $options = Bootstrap::getObjectManager()->create(Options::class);
+        $new = $this->element(['type' => 'colorpicker'], '', false, $options);
+        $this->assertSame('rgb(255, 255, 255)', $this->configOf($new)['rows'][0]['target']);
+
+        $options->setData('widget_values', ['title' => 'Saved']);
+        $saved = $this->element(['type' => 'colorpicker', 'default' => '#FF0000'], '', false, $options);
+        $this->assertSame('', $this->configOf($saved)['rows'][0]['target']);
     }
 }

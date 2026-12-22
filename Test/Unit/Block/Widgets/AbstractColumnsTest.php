@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MageOS\AdvancedWidget\Test\Unit\Block\Widgets;
 
 use MageOS\AdvancedWidget\Block\Widgets\AbstractColumns;
+use MageOS\AdvancedWidget\Model\CacheTags;
 use MageOS\AdvancedWidget\Model\FieldValue;
 use MageOS\AdvancedWidget\Model\RepeatableValueEncoder;
 use Magento\Framework\Data\Wysiwyg\Normalizer;
@@ -28,6 +29,10 @@ class AbstractColumnsTest extends TestCase
      * @var LoggerInterface
      */
     private LoggerInterface $logger;
+    /**
+     * @var CacheTags
+     */
+    private CacheTags $cacheTags;
 
     /**
      * Set up
@@ -37,6 +42,7 @@ class AbstractColumnsTest extends TestCase
         $conditions = new Conditions(new Json(), new Normalizer());
         $this->encoder = new RepeatableValueEncoder($conditions, new Normalizer());
         $this->logger = $this->createStub(LoggerInterface::class);
+        $this->cacheTags = new CacheTags();
     }
 
     /**
@@ -65,6 +71,7 @@ class AbstractColumnsTest extends TestCase
             'data' => $data,
             'fieldValue' => new FieldValue(new Escaper()),
             'repeatableValueEncoder' => $this->encoder,
+            'cacheTags' => $this->cacheTags,
         ]);
         $this->assertInstanceOf(AbstractColumns::class, $block);
 
@@ -272,6 +279,9 @@ class AbstractColumnsTest extends TestCase
             'query and fragment kept' => ['/sale?x=1&y=2#list', 'https://shop.test/sale?x=1&y=2#list'],
             'path containing "http"' => ['/blog/http-guide', 'https://shop.test/blog/http-guide'],
             'escaped' => ['/sale?x=1&amp;amp;y=2', 'https://shop.test/sale?x=1&y=2'],
+            'script' => ['javascript:alert(1)', ''],
+            'escaped script with a line break' => ["java&amp;#10;script:alert(1)", ''],
+            'data' => ['data:text/html,x', ''],
             'empty' => ['', ''],
         ];
     }
@@ -314,5 +324,35 @@ class AbstractColumnsTest extends TestCase
 
         $this->assertCount(1, $objects);
         $this->assertSame('a', $objects[0]->getData('title'));
+    }
+
+    /**
+     * Test the description is sanitized
+     */
+    public function testPreparedDescription(): void
+    {
+        $block = $this->block([
+            'text' => '&lt;b&gt;one&lt;/b&gt;\EOLtwo<img src="x" onerror="x()"><script>x()</script>',
+        ]);
+
+        $this->assertSame('<b>one</b><br />two<img src="x" alt="x" />', $block->getPreparedDescription('text'));
+        $this->assertSame('', $block->getPreparedDescription('missing'));
+    }
+
+    /**
+     * Test the tags of what the view models loaded
+     */
+    public function testIdentities(): void
+    {
+        $block = $this->block([]);
+        $this->assertSame([], $block->getIdentities());
+
+        $this->cacheTags->add('cat_p', 5);
+        $this->cacheTags->add('cat_p', 5);
+        $this->cacheTags->add('cat_c', 5);
+        $this->assertSame(['cat_p_5', 'cat_c_5'], $block->getIdentities());
+
+        $this->cacheTags->_resetState();
+        $this->assertSame([], $block->getIdentities());
     }
 }

@@ -43,7 +43,8 @@ class ParameterField extends Repeatable
             );
         }
         $this->setData('rows', [$name => $field]);
-        $value = $this->isNewWidget($element) ? $field['default'] ?? '' : $element->getData('value');
+        $default = $type === 'colorpicker' ? $this->getDefaultColor($field) : $field['default'] ?? '';
+        $value = $this->isNewWidget($element) ? $default : $element->getData('value');
         $this->element->setData('value', [[$name => is_scalar($value) ? (string)$value : '']]);
 
         return $this->toHtml();

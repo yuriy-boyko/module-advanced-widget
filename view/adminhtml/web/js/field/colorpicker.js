@@ -9,30 +9,25 @@ define([
     'jquery',
     'mage/translate',
     'Magento_Ui/js/form/element/color-picker-palette',
-    'spectrum',
-    'tinycolor'
-], function ($, $t, palette, spectrum, tinycolor) {
+    'spectrum'
+], function ($, $t, palette) {
     'use strict';
 
     /**
      * @param {HTMLElement} element
      */
     function initPicker(element) {
-        var $element = $(element),
-            color;
+        var $element = $(element);
 
         if ($element.data('mageosColorPicker')) {
             return;
         }
         $element.data('mageosColorPicker', true);
-        // an empty field gets the row field's default colour, as before (the picker itself only writes the input when
-        // a colour is chosen); a stored value stays as it is until it is changed
-        color = $element.val() || $element.attr('data-default') || '#FFFFFF';
-        if (!$element.val()) {
-            $element.val(tinycolor(color).isValid() ? tinycolor(color).toRgbString() : color);
-        }
+        // a new row comes with the default colour of the field (Repeatable::getNewRow()); a stored value stays as it is until
+        // it is changed, also an empty one
         $element.spectrum({
-            color: color,
+            color: $element.val(),
+            allowEmpty: true,
             preferredFormat: 'rgb',
             showAlpha: true,
             showInput: true,
@@ -44,7 +39,8 @@ define([
             localStorageKey: 'magento.spectrum',
             clickoutFiresChange: true,
             chooseText: $t('Apply'),
-            cancelText: $t('Cancel')
+            cancelText: $t('Cancel'),
+            clearText: $t('Clear Color Selection')
         });
         // Spectrum replaces the field with its swatch; keep the field visible next to it, like Page Builder's colour
         // fields, so the colour can also be typed or pasted

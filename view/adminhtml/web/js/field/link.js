@@ -232,7 +232,7 @@ define([
             bind(htmlId, id, control);
         }
         control.linkFields.forEach(function (name) {
-            (data[name + '_items'] || []).forEach(function (entity) {
+            (data[name + ':items'] || []).forEach(function (entity) {
                 known[entity.id] = entity;
             });
         });

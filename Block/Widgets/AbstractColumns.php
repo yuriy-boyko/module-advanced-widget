@@ -4,10 +4,12 @@ declare(strict_types=1);
 namespace MageOS\AdvancedWidget\Block\Widgets;
 
 use InvalidArgumentException;
+use MageOS\AdvancedWidget\Model\CacheTags;
 use MageOS\AdvancedWidget\Model\FieldValue;
 use MageOS\AdvancedWidget\Model\RepeatableValueEncoder;
 use Magento\Framework\App\ObjectManager;
 use Magento\Framework\DataObject;
+use Magento\Framework\DataObject\IdentityInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\UrlInterface;
 use Magento\Store\Model\Store;
@@ -15,7 +17,7 @@ use Magento\Framework\View\Element\Template\Context;
 use Magento\Widget\Block\BlockInterface;
 use Magento\Widget\Helper\Conditions;
 
-class AbstractColumns extends Template implements BlockInterface
+class AbstractColumns extends Template implements BlockInterface, IdentityInterface
 {
     /**
      * @var FieldValue
@@ -26,6 +28,11 @@ class AbstractColumns extends Template implements BlockInterface
      * @var RepeatableValueEncoder
      */
     protected RepeatableValueEncoder $repeatableValueEncoder;
+
+    /**
+     * @var CacheTags
+     */
+    private CacheTags $cacheTags;
 
     /**
      * @var array<string, array{value: mixed, rows: array<string, array<string, mixed>>}> see getLinkedRows()
@@ -40,13 +47,15 @@ class AbstractColumns extends Template implements BlockInterface
      * @param array<string,mixed> $data
      * @param FieldValue|null $fieldValue
      * @param RepeatableValueEncoder|null $repeatableValueEncoder
+     * @param CacheTags|null $cacheTags
      */
     public function __construct(
         protected Conditions $conditionsHelper,
         Context $context,
         array $data = [],
         ?FieldValue $fieldValue = null,
-        ?RepeatableValueEncoder $repeatableValueEncoder = null
+        ?RepeatableValueEncoder $repeatableValueEncoder = null,
+        ?CacheTags $cacheTags = null
     ) {
         parent::__construct($context, $data);
         if ($fieldValue === null) {
@@ -57,8 +66,25 @@ class AbstractColumns extends Template implements BlockInterface
             /** @var RepeatableValueEncoder $repeatableValueEncoder */
             $repeatableValueEncoder = ObjectManager::getInstance()->get(RepeatableValueEncoder::class);
         }
+        if ($cacheTags === null) {
+            /** @var CacheTags $cacheTags */
+            $cacheTags = ObjectManager::getInstance()->get(CacheTags::class);
+        }
         $this->fieldValue = $fieldValue;
         $this->repeatableValueEncoder = $repeatableValueEncoder;
+        $this->cacheTags = $cacheTags;
+    }
+
+    /**
+     * The cache tags of the entities the view models of this module gave to the widgets of the page
+     *
+     * Magento asks for them after the page is rendered. Without a return type: a widget can have this method already.
+     *
+     * @return string[]
+     */
+    public function getIdentities()
+    {
+        return $this->cacheTags->getTags();
     }
 
     /**
@@ -298,8 +324,9 @@ class AbstractColumns extends Template implements BlockInterface
     /**
      * Get prepared url
      *
-     * A link value ready for href: absolute URLs, protocol-relative URLs, other schemes (`mailto:`, `tel:`), anchors
-     * (`#top`) and query-only links are returned as they are; a relative path (`about-us`, `/gear/bags.html?x=1#y`)
+     * A link value ready for href: absolute URLs, protocol-relative URLs, `mailto:` and `tel:`, anchors (`#top`) and
+     * query-only links are returned as they are; other schemes (`javascript:`) give an empty string, see the
+     * `allowedSchemes` of FieldValue; a relative path (`about-us`, `/gear/bags.html?x=1#y`)
      * becomes a URL of the current store with the path kept exactly as typed (no trailing slash is added).
      *
      * @param mixed $urlLink
@@ -307,7 +334,7 @@ class AbstractColumns extends Template implements BlockInterface
      */
     public function getPreparedUrl($urlLink): string
     {
-        $url = trim($this->fieldValue->decode((string)$urlLink));
+        $url = $this->fieldValue->safeUrl($this->fieldValue->decode((string)$urlLink));
         if ($url === '' || preg_match('#^(?:[a-z][a-z0-9+.\-]*:|//|\#|\?)#i', $url)) {
             return $url;
         }
@@ -322,13 +349,17 @@ class AbstractColumns extends Template implements BlockInterface
     }
 
     /**
-     * A description parameter ready to print (sanitized HTML)
+     * A description parameter ready to print: sanitized HTML as of getHtml(), `\EOL` markers as `<br />`
      *
      * @param string $descriptionField
      * @return string
      */
     public function getPreparedDescription(string $descriptionField = 'description'): string
     {
-        return str_replace('\EOL', '<br />', (string)$this->getData($descriptionField));
+        return $this->fieldValue->html(
+            str_replace('\EOL', '<br />', (string)$this->getData($descriptionField)),
+            true,
+            $this->getMediaUrl()
+        );
     }
 }

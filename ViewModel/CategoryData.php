@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\ViewModel;
 
+use MageOS\AdvancedWidget\Model\CacheTags;
 use Magento\Catalog\Api\CategoryRepositoryInterface;
 use Magento\Catalog\Api\Data\CategoryInterface;
+use Magento\Catalog\Model\Category;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 
@@ -17,9 +19,11 @@ class CategoryData implements ArgumentInterface
      * Constructor
      *
      * @param CategoryRepositoryInterface $categoryRepository
+     * @param CacheTags $cacheTags
      */
     public function __construct(
-        private readonly CategoryRepositoryInterface $categoryRepository
+        private readonly CategoryRepositoryInterface $categoryRepository,
+        private readonly CacheTags $cacheTags
     ) {
     }
 
@@ -34,6 +38,7 @@ class CategoryData implements ArgumentInterface
         if ($id <= 0) {
             return null;
         }
+        $this->cacheTags->add(Category::CACHE_TAG, $id);
         try {
             return $this->categoryRepository->get($id);
         } catch (NoSuchEntityException $e) {

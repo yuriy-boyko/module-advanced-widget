@@ -103,4 +103,29 @@ class FieldOptionsTest extends TestCase
     {
         return Bootstrap::getObjectManager()->get(FieldOptions::class);
     }
+
+    /**
+     * Test groups with the same label, like the store views of two websites, are one group with all options
+     */
+    public function testGroupsWithTheSameLabel(): void
+    {
+        $source = new class implements \Magento\Framework\Data\OptionSourceInterface {
+            /**
+             * @inheritDoc
+             */
+            public function toOptionArray(): array
+            {
+                return [
+                    ['label' => 'Main', 'value' => [['value' => '1', 'label' => 'One']]],
+                    ['label' => 'Main', 'value' => [['value' => '2', 'label' => 'Two']]],
+                ];
+            }
+        };
+        Bootstrap::getObjectManager()->addSharedInstance($source, $source::class);
+
+        $this->assertSame(
+            ['Main' => ['1' => 'One', '2' => 'Two']],
+            $this->fieldOptions()->getOptions(['source_model' => $source::class])
+        );
+    }
 }

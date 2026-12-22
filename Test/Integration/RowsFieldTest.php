@@ -49,6 +49,7 @@ class RowsFieldTest extends TestCase
 
         $this->assertStringContainsString('repeatable_widget_', $html);
         $this->assertStringContainsString('MageOS_AdvancedWidget/js/rows', $html);
+        $this->assertStringContainsString('class="mageos-loader"', $html, 'until the script is loaded');
         $this->assertStringContainsString('mageos-aw-row', $html, 'the SKU of the row product');
         $this->assertStringContainsString('AW row product', $html, 'the name of the row product');
         $this->assertStringContainsString('First \\u0022row\\u0022', $html, 'the row values, as JSON');
@@ -155,8 +156,8 @@ class RowsFieldTest extends TestCase
         $this->assertSame(['7', '8'], array_column($config['fieldOptions']['search']['options'], 'id'));
         $this->assertSame('parent', $config['fieldOptions']['many']['dependsOn']);
         $this->assertSame('Parent', $config['fieldOptions']['many']['dependsOnLabel']);
-        $this->assertSame(['One of a', 'Two of a'], array_column($config['rows'][0]['many_items'], 'name'));
-        $this->assertSame(['One of a'], array_column($config['rows'][0]['one_items'], 'name'));
+        $this->assertSame(['One of a', 'Two of a'], array_column($config['rows'][0]['many:items'], 'name'));
+        $this->assertSame(['One of a'], array_column($config['rows'][0]['one:items'], 'name'));
         $this->assertStringContainsString('Select Search', $config['rowTemplate']);
         $this->assertStringNotContainsString('One of', $config['rowTemplate'], 'loaded by the script');
         $components = array_column($config['components'], 'fields', 'name');
@@ -215,14 +216,18 @@ class RowsFieldTest extends TestCase
         $row = $config['newRow'];
         $this->assertSame('A "title"', $row['title']);
         $this->assertSame(['1', '0', '2'], [$row['on'], $row['off'], $row['categories']]);
-        $this->assertSame('Default Category', $row['categories_items'][0]['name']);
+        $this->assertSame('Default Category', $row['categories:items'][0]['name']);
         $this->assertSame(['category:2', 'Default Category'], [
-            $row['link_items'][0]['id'],
-            $row['link_items'][0]['name'],
+            $row['link:items'][0]['id'],
+            $row['link:items'][0]['name'],
         ]);
-        $this->assertArrayNotHasKey('color', $row, 'set by the colour picker');
+        $this->assertSame('rgb(255, 0, 0)', $row['color']);
         $this->assertArrayNotHasKey('none', $row);
-        $this->assertSame([['title' => 'Saved']], $config['rows']);
+        $this->assertSame(
+            [['title' => 'Saved', 'color' => 'rgb(255, 0, 0)']],
+            $config['rows'],
+            'a row saved before the colour field existed starts with its default colour'
+        );
         $this->assertNotSame([], $config['cmsPages']);
     }
 

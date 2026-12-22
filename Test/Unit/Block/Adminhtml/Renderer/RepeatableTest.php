@@ -156,8 +156,8 @@ class RepeatableTest extends TestCase
                 'detail' => '24-MB04',
                 'image' => 'https://shop.test/thumb.jpg',
             ],
-        ], $values[0]['items_items']);
-        $this->assertSame([], $values[1]['items_items']);
+        ], $values[0]['items:items']);
+        $this->assertSame([], $values[1]['items:items']);
     }
 
     /**
@@ -175,13 +175,13 @@ class RepeatableTest extends TestCase
         )->getValues();
 
         $bags = ['id' => '4', 'name' => 'Bags', 'detail' => 'Default Category / Gear', 'image' => ''];
-        $this->assertSame([$bags], $values[0]['one_items']);
+        $this->assertSame([$bags], $values[0]['one:items']);
         $this->assertSame(
             [['id' => '99', 'name' => 'Category ID 99 not found', 'detail' => '', 'image' => ''], $bags],
-            $values[0]['many_items']
+            $values[0]['many:items']
         );
         $this->assertSame('99,4', $values[0]['many']);
-        $this->assertArrayNotHasKey('title_items', $values[0]);
+        $this->assertArrayNotHasKey('title:items', $values[0]);
     }
 
     /**
@@ -278,5 +278,47 @@ class RepeatableTest extends TestCase
             'tag name that only starts alike' => ['<base href="x">', '&lt;base href=&quot;x&quot;&gt;'],
             'empty' => ['', ''],
         ];
+    }
+
+    /**
+     * Test a field named like a display key of a product field keeps its value
+     */
+    public function testAFieldNamedLikeADisplayKeyKeepsItsValue(): void
+    {
+        $values = $this->renderer(
+            [['product' => '1', 'product_name' => 'My own name', 'product_items' => 'text']],
+            [
+                'product' => ['label' => 'Product', 'type' => 'product'],
+                'product_name' => ['label' => 'Name', 'type' => 'text'],
+                'product_items' => ['label' => 'Items', 'type' => 'text'],
+            ]
+        )->getValues();
+
+        $this->assertSame('My own name', $values[0]['product_name']);
+        $this->assertSame('text', $values[0]['product_items']);
+        $this->assertSame('24-MB04', $values[0]['product_sku']);
+        $this->assertSame([[
+            'id' => '1',
+            'name' => 'Strive Shoulder Pack',
+            'detail' => '24-MB04',
+            'image' => 'https://shop.test/thumb.jpg',
+        ]], $values[0]['product:items']);
+    }
+
+    /**
+     * Test a colour that was cleared stays empty; a row saved before the field existed gets the default
+     */
+    public function testColours(): void
+    {
+        $values = $this->renderer(
+            [['color' => '', 'other' => '#123456'], ['title' => 'before the field'], ['color' => 'red']],
+            [
+                'color' => ['label' => 'Color', 'type' => 'colorpicker', 'default' => '#1E88E5'],
+                'other' => ['label' => 'Other', 'type' => 'colorpicker'],
+            ]
+        )->getValues();
+
+        $this->assertSame(['', 'rgb(30, 136, 229)', 'red'], array_column($values, 'color'));
+        $this->assertSame(['#123456', 'rgb(255, 255, 255)', 'rgb(255, 255, 255)'], array_column($values, 'other'));
     }
 }

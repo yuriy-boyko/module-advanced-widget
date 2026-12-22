@@ -26,7 +26,7 @@ For developers who change the rows table or add a field type. Using the fields i
 | `component` | The RequireJS component, called for every row and for the "Edit Row" modal |
 | `variant` | `multiple` or `searchable`: the entry is for fields with this key |
 | `template` | The input, used in the table and in the modal (`isModal`) |
-| `dataTmpl` | Suffixes of display keys the template prints (`product`: `_name`, `_sku`, `_image`) |
+| `dataTmpl` | Suffixes of display keys the template prints (`product`: `_name`, `_sku`, `_image`; a row field with the same name keeps its own value). Use the list in `<field>:items` for a new field type |
 | `mainFormHtmlBlock` | A block printed once per table (the grid of `product`) |
 
 Rules for a component:
@@ -38,6 +38,18 @@ Rules for a component:
 - Register listeners on `window` once per table.
 - Trigger `change` on the input when its value changes: `visible_if` listens to it.
 - Don't use the class `action-delete` inside a row: `rows.js` deletes the row on a click on it.
+
+## The loader
+
+`js/loader.js` shows a loader where a field will be, for any field of a widget form whose script draws its inputs:
+
+- The template prints `$block->getLoaderHtml()` (or a block with `MageOS_AdvancedWidget::widget/loader.phtml`) in an element with the
+  class `mageos-loading`, and starts its script with `loader.start(component, config, selector)`. A script that can't be loaded
+  gives a message instead of the loader.
+- The script calls `loader.done($field)` when the inputs are there, or `loader.fail($field)`.
+- Until then an empty required input in the loader keeps the form from being saved: the field has no inputs yet, so its saved value
+  would be lost.
+- `loader.each(items, handle, isActive)` handles a long list in steps of 50 ms.
 
 ## A row field as a widget parameter
 
@@ -66,7 +78,7 @@ the same way). Each has its own component; `Repeatable::getVariant()` chooses it
   is a group.
 - `js/field/field-options.js` keeps the options in the browser. Those of a field with `depends_on` are requested from
   `Controller\Adminhtml\Row\Options`, once for each value of the other field. The names of the saved options come with the rows
-  (`<field>_items`), so nothing is requested to show them.
+  (`<field>:items`), so nothing is requested to show them.
 - The request names the source model as a token: encrypted by `FieldOptions::encodeSource()`, and only accepted for a class
   with `DependentOptionSourceInterface`. A request can't make the server create any other class.
 - A change of the other field triggers `mageosParentChange` on the fields that depend on it, which clears them; that is a
@@ -93,7 +105,7 @@ with their own options, and only some of them read that attribute or skip `ignor
 
 The value is one string, `[blank:]<type>:<target>`, read by `Model\LinkParser`. `js/field/link.js` draws the field from this value
 and changes it, so the table and the modal need nothing else. A type without a target (`category:`) breaks the rule
-`mageos-link` and can't be saved. The names come with the rows (`<field>_items`), those of CMS pages from `cmsPages` in the config
+`mageos-link` and can't be saved. The names come with the rows (`<field>:items`), those of CMS pages from `cmsPages` in the config
 (`Model\PageList`, only when the widget has a link field).
 
 ## Required fields
@@ -150,7 +162,7 @@ The component for several products is built by `js/field/selection-list.js`, whi
 `js/field/selection-list.js` (button, list, drag, remove, "Edit Row") is the base of all of them
 except the dropdown and the field with one product. For another type of entity, write a component like
 `js/field/multiple-category.js` with its own slide-out, use
-`field/selection.phtml` as the template (add the button label there), and give the list its data as `<field>_items`
+`field/selection.phtml` as the template (add the button label there), and give the list its data as `<field>:items`
 (`{id, name, detail, image}`) in `Repeatable::getValues()`.
 
 ## Images

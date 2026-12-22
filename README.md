@@ -110,7 +110,7 @@ Plain multi-line text input (no HTML editor). Line breaks are preserved in the s
 
 #### WYSIWYG — `Block\WidgetField\Wysiwyg`
 
-Full TinyMCE editor (variables and images enabled, nested widgets disabled). On the frontend print it with
+Full TinyMCE editor (images enabled; variables and nested widgets disabled, because `getHtml()` doesn't replace them). On the frontend print it with
 `$block->getHtml('content')`: it returns the HTML as the editor entered it, sanitized against an allow-list (see
 [Reading values on the frontend](#reading-values-on-the-frontend)). Don't print `getData('content')` directly: the value
 can arrive HTML-escaped (see the same section).
@@ -249,7 +249,7 @@ class CardItem extends \MageOS\AdvancedWidget\Block\WidgetField\Rows
 | `required` | Adds admin-side validation on the row |
 | `preview` | `true` → editable directly in the collapsed row list; `false` → only in the row's edit modal |
 | `description` | Tooltip text next to the field (a note in the edit modal). Simple formatting tags and links work (`<strong>`, `<em>`, `<br>`, `<code>`, `<a href>`, ...); everything else is escaped or removed |
-| `default` | The value of the field in a new row (rows that are already saved don't change): `true`/`false` for a `toggle`, an array for a field with `multiple`. For a `colorpicker` the starting color, e.g. `#FF0000` or `rgba(0,0,0,1)`; falls back to `#FFFFFF` |
+| `default` | The value of the field in a new row (rows that are already saved don't change): `true`/`false` for a `toggle`, an array for a field with `multiple`. For a `colorpicker` the starting color, e.g. `#FF0000` or `rgba(0,0,0,1)`; falls back to `#FFFFFF`. A color that was cleared stays empty |
 | `visible_if` | Shows the field only when other fields of the row have certain values — see [Showing a field only when it is needed](#showing-a-field-only-when-it-is-needed) |
 | `validate` | Validation rules — see [Validation](#validation) |
 | `validate_message` | The message for a value that breaks the rules of `validate`, instead of the rule's own |
@@ -497,8 +497,19 @@ Available helpers:
 | `getRepeatableFieldAsObject($name)` | Same rows as `DataObject`s (`$item->getTitle()`) |
 | `getImageUrl($field)` / `getImageUrlByPath($path)` | Resolve a stored media-relative path into a full media URL |
 | `getImageUrls($paths)` | The same for all images of an `image` row field with `multiple` |
-| `getPreparedUrl($url)` | A link value for `href`: absolute URLs, `mailto:`/`tel:`, `//host`, `#anchor` and `?query` links stay as typed; a relative path (`about-us`, `/gear/bags.html?x=1`) becomes a store URL with the exact path |
-| `getPreparedDescription($field)` | Replace `\EOL` markers with `<br />` |
+| `getPreparedUrl($url)` | A link value for `href`: absolute URLs, `mailto:`/`tel:`, `//host`, `#anchor` and `?query` links stay as typed; other schemes (`javascript:`) give an empty string, unless they are in the `allowedSchemes` argument of `Model\FieldValue` (`di.xml`); a relative path (`about-us`, `/gear/bags.html?x=1`) becomes a store URL with the exact path |
+| `getPreparedDescription($field)` | Sanitized HTML like `getHtml()`, with `\EOL` markers as `<br />` |
+
+### Full page cache
+
+`ViewModel\ProductData`, `CategoryData` and `LinkData` note each product, category and page a template asks them for, and
+`Block\Widgets\AbstractColumns` gives their cache tags to Magento: a cached page with the widget is refreshed when one of
+them changes, also when a disabled one is enabled. To do yourself:
+
+- a widget that has its own `getIdentities()` adds the tags of `parent::getIdentities()`;
+- a block that doesn't extend `AbstractColumns`, or that loads entities without these view models, returns the tags itself;
+- a widget with a `cache_lifetime` adds the tags to its `getCacheTags()`: when its HTML comes from the block cache, the
+  template and the view models don't run.
 
 ### How repeatable rows are stored
 
@@ -554,8 +565,8 @@ Developed and tested on Magento Open Source 2.4.9 with PHP 8.5; the other versio
 
 - **The rows table has no drag handles and the columns are squeezed**: the admin `styles.css` was compiled before the
   module was installed (see Installation, step 3).
-- **"Add" or "Select Product" does nothing**: a script error in the admin, usually old static files after an upgrade.
-  Run `bin/magento cache:flush` (in production mode also `bin/magento setup:static-content:deploy`) and check the
+- **"This field could not be loaded" or a loader that stays, or "Select Product" does nothing**: a script error
+  in the admin, usually old static files after an upgrade. Run `bin/magento cache:flush` (in production mode also `bin/magento setup:static-content:deploy`) and check the
   browser console.
 - **A rows field shows empty with a note**: the value was saved by version 1.2.5 or earlier and contains a backtick or
   `|`, which those versions could not store (see "How repeatable rows are stored"). Fill the rows in again and save.

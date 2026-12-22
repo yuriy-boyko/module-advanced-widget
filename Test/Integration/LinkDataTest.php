@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MageOS\AdvancedWidget\Test\Integration;
 
+use MageOS\AdvancedWidget\Model\CacheTags;
 use MageOS\AdvancedWidget\Model\PageList;
 use MageOS\AdvancedWidget\ViewModel\LinkData;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
@@ -50,6 +51,11 @@ class LinkDataTest extends TestCase
         $this->assertSame('', $this->urlOf('page', 'disabledPage'));
         foreach (['product:999999', 'category:999999', 'page:999999', 'category:2', 'category:1'] as $value) {
             $this->assertSame('', $this->linkData()->getUrl($value), $value);
+        }
+
+        $tags = Bootstrap::getObjectManager()->get(CacheTags::class)->getTags();
+        foreach (['cat_p' => 'disabledProduct', 'cat_c' => 'category', 'cms_p' => 'disabledPage'] as $tag => $name) {
+            $this->assertContains($tag . '_' . $this->fixture($name)->getId(), $tags);
         }
 
         $pages = Bootstrap::getObjectManager()->create(PageList::class)->getPages();

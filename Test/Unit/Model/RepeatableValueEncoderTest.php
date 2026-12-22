@@ -223,4 +223,31 @@ class RepeatableValueEncoderTest extends TestCase
         // a backtick typed into a row before this fix
         $this->encoder->decode('[^[`title`:`tick a`b`^]]');
     }
+
+    /**
+     * Test a long text: a backtracking pattern used up the stack of the regular expression at 8 KB
+     */
+    public function testALongTextIsKept(): void
+    {
+        foreach ([8192, 200000] as $length) {
+            $rows = [['title' => 'short'], ['html' => str_repeat('<p>é "q" {b}</p>\\', intdiv($length, 17))]];
+
+            $this->assertSame($rows, $this->encoder->decode($this->encoder->encode($rows)));
+        }
+    }
+
+    /**
+     * Test JSON that is no list of rows
+     */
+    public function testAValueWithoutRowsThrows(): void
+    {
+        foreach (['5', '0.5', 'true', 'null', '|x|'] as $value) {
+            try {
+                $this->encoder->decode($value);
+                $this->fail($value);
+            } catch (InvalidArgumentException $exception) {
+                $this->assertNotSame('', $exception->getMessage());
+            }
+        }
+    }
 }

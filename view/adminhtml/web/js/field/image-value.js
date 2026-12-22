@@ -5,11 +5,23 @@ define([], function () {
     'use strict';
 
     /**
+     * @param {String} url
+     * @returns {String} the URL, '' when it isn't one of an image ("javascript:...")
+     */
+    function safeUrl(url) {
+        try {
+            return /^https?:$/.test(new URL(url, window.location.href).protocol) ? url : '';
+        } catch (e) {
+            return '';
+        }
+    }
+
+    /**
      * The path to store and the URL to show for a value the media gallery wrote into the input
      *
      * @param {String} value
      * @param {String} mediaUrl
-     * @returns {{path: String, url: String}}
+     * @returns {{path: String, url: String}} `url` is '' for a value that can't be shown
      */
     return function (value, mediaUrl) {
         var path = value,
@@ -34,7 +46,7 @@ define([], function () {
 
         return {
             path: path,
-            url: path.indexOf(mediaUrl) === -1 && path.indexOf('/media/') === -1 ? mediaUrl + path : path
+            url: safeUrl(path.indexOf(mediaUrl) === -1 && path.indexOf('/media/') === -1 ? mediaUrl + path : path)
         };
     };
 });

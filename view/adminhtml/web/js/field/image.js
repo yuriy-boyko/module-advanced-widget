@@ -35,15 +35,17 @@ define(['jquery', 'MageOS_AdvancedWidget/js/field/image-value'], function ($, re
         $input.on('change', function () {
             var image;
 
-            if ($input.val()) {
-                image = readImage($input.val(), control.mediaUrl);
-                $input.val(image.path);
-                showPreview($input, image.url);
+            if (!$input.val()) {
+                showPreview($input, '');
+
+                return;
             }
+            image = readImage($input.val(), control.mediaUrl);
+            $input.val(image.path);
+            showPreview($input, image.url);
         });
         $input.nextAll('.file-uploader-preview').find('button.action-remove').first().on('click', function () {
-            $input.val('');
-            showPreview($input, '');
+            $input.val('').trigger('change');
         });
         $input.trigger('change');
     }

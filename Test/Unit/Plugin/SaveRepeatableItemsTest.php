@@ -112,4 +112,26 @@ class SaveRepeatableItemsTest extends TestCase
         $this->assertSame('ENCODED', $params['repeatable_items']);
         $this->assertSame([['title' => 'a']], $params['not_repeatable_items']);
     }
+
+    /**
+     * Test rows in a parameter named "conditions", which Magento would encode again
+     */
+    public function testRowsNamedConditions(): void
+    {
+        $widget = $this->widget(['conditions' => self::blockParameter(Rows::class)]);
+
+        [, $params] = $this->plugin()->beforeGetWidgetDeclaration($widget, 'Vendor\Widget', [
+            'conditions' => [['title' => 'a']],
+        ]);
+        $this->assertSame(['conditions_encoded' => 'ENCODED'], $params);
+
+        // the conditions of Magento's own widgets
+        $conditions = ['conditions' => ['1' => ['type' => 'Combine']]];
+        [, $params] = $this->plugin()->beforeGetWidgetDeclaration(
+            $this->widget(['conditions' => self::blockParameter(\Magento\Framework\View\Element\Template::class)]),
+            'Vendor\Widget',
+            $conditions
+        );
+        $this->assertSame($conditions, $params);
+    }
 }
