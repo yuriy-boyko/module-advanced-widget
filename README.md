@@ -9,20 +9,9 @@ sorted by drag and drop, and the widget reads them back with a few helpers that 
 
 ![Repeatable rows: add, sort and remove as many as you need](docs/images/rows.webp)
 
-![Each row opens in its own form, with every field type](docs/images/row-editor.webp)
-
-![Product rows show each product's image, name and SKU](docs/images/product-rows.webp)
-
-<details>
-<summary><strong>More screenshots</strong> (3)</summary>
-
-![Products are picked from a searchable grid](docs/images/product-chooser.webp)
-
-![Colour pickers, texts and products in one row](docs/images/colorpicker.webp)
+![Each row opens in its own form](docs/images/row-editor.webp)
 
 ![On the storefront the rows become slides, cards or products](docs/images/storefront.webp)
-
-</details>
 
 <!-- showcase:end -->
 
@@ -59,6 +48,10 @@ writing Page Builder UI components.
   and store links, the same in every place a widget can be used.
 
 ## 📖 Field reference
+
+> ### 📸 [Screenshots of every available field](docs/field-types.md)
+>
+> Each field type in the admin, with its declaration and its stored value.
 
 Two kinds of fields exist:
 
