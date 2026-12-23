@@ -20,8 +20,13 @@ A major version: widget templates and code built on 1.x may need changes (see "U
   is no longer looked up as a product id.
 - **Text and HTML values:** print them with `getText()`, `getTextWithBreaks()`, `getHtml()`, `getRowText()` and
   `getRowHtml()`; values arrive HTML-escaped (once or twice) and `stripTags()` is not a sanitizer.
-- **New dependency** `ezyang/htmlpurifier` (`^4.14`). `mage-os/module-page-builder-widget` is no longer required
-  (now a composer `suggest`): install it for the CMS Widget element of Page Builder.
+- **`mage-os/module-page-builder-widget` is no longer required** (now a composer `suggest`). **If your project does not
+  require it itself, `composer update` removes it.** Then CMS Widget elements can't be edited in Page Builder, and a
+  `widget.xml` that still has the preview elements of its version 1.x (`<previewTemplates>`, `<previewBlock>`,
+  `<previewBlockArguments>`, `<previewCss>`, `<previewJs>`) stops Magento from loading the configuration of all widgets.
+  To keep it, require both:
+  `composer require mage-os/module-advanced-widget:^2.0 mage-os/module-page-builder-widget:^2.0 -W`.
+- **New dependency** `ezyang/htmlpurifier` (`^4.14`).
 - **Admin script of the rows table** moved from `renderer.phtml` into `js/rows.js` (config as JSON). Gone: the globals
   `window.<htmlId>RowsControl`, `window.mageosEditRowModalIndex`, `window.mageosEditProductModalInput`,
   `window.productSelectionModal`, `window.mageos.wyiwyg_config`, the inline `onclick` handlers of the rows, the hidden
